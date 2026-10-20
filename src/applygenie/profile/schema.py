@@ -77,6 +77,45 @@ class EEOData(BaseModel):
     veteran_status: str | None = None
     disability_status: str | None = None
 
+def _parse_flexible_date(date_str: str | None) -> datetime | None:
+    """Parse flexible date strings into datetime objects."""
+    if not date_str:
+        return None
+    cleaned = date_str.strip()
+    if cleaned.lower() in ("present", "current", "now", "ongoing"):
+        return datetime.now()
+
+    # Normalize punctuation and extra spaces: 'June, 2022' -> 'June 2022', 'Jun. 2022' -> 'Jun 2022'
+    norm = re.sub(r"[,.]", " ", cleaned).strip()
+    norm = " ".join(norm.split())
+
+    # Check season patterns (e.g. 'Summer 2023', 'Fall 2022')
+    season_match = re.match(r"^(spring|summer|fall|autumn|winter)\s+(\d{4})$", norm, re.IGNORECASE)
+    if season_match:
+        season, year = season_match.groups()
+        season_months = {"spring": 3, "summer": 6, "fall": 9, "autumn": 9, "winter": 12}
+        return datetime(int(year), season_months[season.lower()], 1)
+
+    formats = [
+        "%b %Y",       # Jun 2025
+        "%B %Y",       # June 2025
+        "%Y-%m",       # 2025-06
+        "%Y-%m-%d",    # 2025-06-01
+        "%m/%Y",       # 06/2025
+        "%m/%d/%Y",    # 06/01/2025
+        "%d/%m/%Y",    # 01/06/2025
+        "%m-%Y",       # 06-2025
+        "%Y/%m",       # 2025/06
+        "%Y",          # 2025
+    ]
+    for fmt in formats:
+        try:
+            return datetime.strptime(norm, fmt)
+        except ValueError:
+            continue
+    return None
+
+
 class UserProfile(BaseModel):
     first_name: str
     last_name: str
@@ -124,15 +163,51 @@ class UserProfile(BaseModel):
         return ", ".join(parts)
 
     @property
+    def latest_experience(self) -> Experience | None:
+        """Return the most recent work experience entry."""
+        if not self.experiences:
+            return None
+
+        # Active roles (end_date is None, empty, or 'present'/'current'/'now'/'ongoing') take priority
+        active_roles = [
+            exp for exp in self.experiences
+            if exp.end_date is None or (
+                isinstance(exp.end_date, str) and (
+                    not exp.end_date.strip() or
+                    exp.end_date.strip().lower() in ("present", "current", "now", "ongoing")
+                )
+            )
+        ]
+        if active_roles:
+            return max(active_roles, key=lambda exp: _parse_flexible_date(exp.start_date) or datetime.min)
+
+        # Otherwise sort by parsed end_date or start_date descending
+        def _experience_date_key(exp: Experience) -> datetime:
+            end_dt = _parse_flexible_date(exp.end_date)
+            if end_dt:
+                return end_dt
+            start_dt = _parse_flexible_date(exp.start_date)
+            if start_dt:
+                return start_dt
+            return datetime.min
+
+        return max(self.experiences, key=_experience_date_key)
+
+    @property
     def years_of_experience(self) -> float:
-        total_months = 0
+        total_months = 0.0
         for exp in self.experiences:
-            try:
-                start = datetime.strptime(exp.start_date, "%b %Y")
-                end = datetime.strptime(exp.end_date, "%b %Y") if exp.end_date else datetime.now()
-                total_months += (end.year - start.year) * 12 + (end.month - start.month)
-            except ValueError:
-                pass
+            start = _parse_flexible_date(exp.start_date)
+            if not start:
+                continue
+
+            end = _parse_flexible_date(exp.end_date) if exp.end_date else datetime.now()
+            if not end:
+                end = datetime.now()
+
+            months = (end.year - start.year) * 12 + (end.month - start.month)
+            if months > 0:
+                total_months += months
         return round(total_months / 12, 1)
 
     @property
@@ -142,8 +217,33 @@ class UserProfile(BaseModel):
         return max(self.education, key=lambda e: e.graduation_year)
 
     def get_custom_answer(self, question: str) -> str | None:
-        question_lower = question.lower()
+        """Find matching custom answer using exact phrase or word-boundary matching."""
+        if not question:
+            return None
+
+        # Clean target question: lowercase, strip punctuation, collapse whitespace
+        target_norm = " ".join(re.sub(r"[^\w\s]", " ", question).lower().split())
+        if not target_norm:
+            return None
+
         for q, a in self.custom_answers.items():
-            if q.lower() in question_lower or question_lower in q.lower():
+            if not q:
+                continue
+            q_norm = " ".join(re.sub(r"[^\w\s]", " ", q).lower().split())
+            if not q_norm:
+                continue
+
+            # 1. Exact normalized phrase match
+            if q_norm == target_norm:
                 return a
+
+            # 2. Key phrase appears as complete words in target question
+            if re.search(rf"\b{re.escape(q_norm)}\b", target_norm):
+                return a
+
+            # 3. Target question appears as complete phrase in stored question
+            # (only if target question has at least 3 words to avoid single-word collisions like 'work' or 'you')
+            if len(target_norm.split()) >= 3 and re.search(rf"\b{re.escape(target_norm)}\b", q_norm):
+                return a
+
         return None

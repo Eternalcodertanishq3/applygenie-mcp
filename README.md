@@ -11,6 +11,7 @@
 [![Monthly Downloads](https://img.shields.io/pypi/dm/applygenie-mcp.svg?color=blue&label=downloads%2Fmonth)](https://pypi.org/project/applygenie-mcp/)
 [![MCPRush Grade A](https://img.shields.io/badge/MCPRush-Grade%20A%20%7C%2095%2F100-brightgreen.svg)](https://mcprush.com/eternalcodertanishq3/applygenie-mcp)
 [![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
+[![Changelog](https://img.shields.io/badge/Changelog-v0.2.0-blueviolet.svg)](CHANGELOG.md)
 
 <!-- mcp-name: io.github.Eternalcodertanishq3/applygenie-mcp -->
 
@@ -18,11 +19,11 @@
 
 ## 🌟 What is ApplyGenie?
 
-ApplyGenie bridges the gap between job discovery, form filling, application tracking, and interview readiness. It runs locally as an MCP server, empowering LLM agents (Claude Desktop, Cursor, Antigravity, VS Code, Windsurf) with **45 specialized tools**:
+ApplyGenie bridges the gap between job discovery, form filling, application tracking, and interview readiness. It runs locally as an MCP server, empowering LLM agents (Claude Desktop, Cursor, Antigravity, VS Code, Windsurf) with **48 specialized tools**:
 
 1. 🖥️ **Desktop Control & Vision**: Fast screenshot captures (`mss`), DPI-corrected mouse navigation, human-like typing jitter (`pynput`), and native Windows window management (`pywinauto`).
 2. 📋 **Smart Candidate Profile**: Local JSON schema storing your education, work experiences, skills, work authorizations, and custom portal answer banks.
-3. 🌐 **AI Browser Automation & Form Filling**: Playwright-powered stealth engine that parses forms using DOM + Accessibility Trees, maps fields to your profile, uploads PDF/DOCX resumes, and requests explicit confirmation before submitting.
+3. 🌐 **AI Browser Automation & Anti-Detection Form Filling**: Playwright-powered stealth engine with deep CDP cloaking, native `.toString()` code spoofing, discrete WebGL GPU profiles (RTX 3080), deterministic canvas/audio fingerprint protection, Fitts's Law cubic Bézier biometric mouse trajectories, realistic keystroke dynamics with unicode currency fallback, and automated Challenge Radar (Cloudflare Turnstile, reCAPTCHA, hCaptcha). Parses forms across nested iframes & Shadow DOMs, maps candidate profiles, and requires explicit confirmation before submitting.
 4. 📊 **Application Tracker & Analytics**: Local SQLite database logging every applied role, tracking interview conversion rates, and charting application velocity.
 5. 🎤 **Mock Interview Engine**: Socratic coding hint ladders (4 rungs), behavioral STAR coaching ("I" vs "We" ownership ratio analysis), and 4-phase system design state machines.
 
@@ -124,12 +125,13 @@ Navigate to **Settings > Features > MCP > Add New MCP Server**:
 ### 3. Browser Automation & Form Filling
 | Tool | Description |
 | :--- | :--- |
-| `browser_open(url, headless)` | Launches stealth Chromium browser. |
-| `browser_navigate(url)` | Navigates browser to destination page. |
+| `browser_open(url, headless)` | Launches stealth Chromium browser with deep CDP cloaking and discrete GPU profiles. |
+| `browser_navigate(url)` | Navigates browser to destination page with automatic Challenge Radar auto-wait. |
 | `browser_get_page_text()` | Extracts visible text content from current tab. |
 | `browser_get_page_screenshot()` | Captures high-res screenshot of current webpage. |
-| `browser_detect_form_fields()` | Parses inputs, textareas, selects, and file upload fields. |
-| `browser_fill_detected_form()` | Auto-maps profile data and fills all detected inputs. |
+| `browser_get_accessibility_tree()` | Extracts full ARIA tree snapshot to observe custom comboboxes, listboxes, and dialogs. |
+| `browser_detect_form_fields()` | Parses inputs, textareas, selects, and file uploads across nested iframes & Shadow DOM. |
+| `browser_fill_detected_form(kinetic)` | Auto-maps profile data and fills all detected inputs (with optional kinetic biometric typing & mouse movement). |
 | `browser_upload_resume(filepath)` | Uploads resume PDF/DOCX to detected file input field. |
 | `browser_submit_form(confirm=True)` | Clicks submit button (**Requires explicit human confirmation**). |
 | `browser_close()` | Closes browser gracefully. |

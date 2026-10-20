@@ -6,6 +6,7 @@ Maps detected form fields to user profile data using:
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +27,7 @@ COMMON_FIELD_MAP = {
     "first name": "first_name",
     "last name": "last_name",
     "full name": "full_name",
+    "name": "full_name",
     "email": "email",
     "phone": "phone",
     "mobile": "phone",
@@ -40,14 +42,26 @@ COMMON_FIELD_MAP = {
     "pin code": "location.pin_code",
     "postal code": "location.pin_code",
     "university": "latest_education.university",
+    "college": "latest_education.university",
+    "school": "latest_education.university",
     "degree": "latest_education.degree",
     "gpa": "latest_education.gpa",
     "graduation year": "latest_education.graduation_year",
     "current company": "latest_experience.company",
+    "company name": "latest_experience.company",
+    "company": "latest_experience.company",
     "current title": "latest_experience.title",
+    "job title": "latest_experience.title",
+    "title": "latest_experience.title",
     "notice period": "notice_period",
     "relocate": "willing_to_relocate",
     "relocation": "willing_to_relocate",
+    "work authorization": "work_authorization_display",
+    "authorized to work": "work_authorization_display",
+    "visa sponsorship": "visa_sponsorship_display",
+    "require sponsorship": "visa_sponsorship_display",
+    "open to remote": "open_to_remote_display",
+    "remote work": "open_to_remote_display",
     "expected salary": "expected_salary_display",
     "expected ctc": "expected_salary_display",
     "compensation": "expected_salary_display",
@@ -56,6 +70,21 @@ COMMON_FIELD_MAP = {
 
 def resolve_profile_value(profile: UserProfile, field_path: str) -> str | None:
     # Special computed values
+    if field_path == "work_authorization_display":
+        from applygenie.profile.schema import WorkAuthorization
+        if profile.work_authorization in (WorkAuthorization.CITIZEN, WorkAuthorization.PERMANENT_RESIDENT):
+            return "Yes"
+        return "No"
+
+    if field_path == "visa_sponsorship_display":
+        from applygenie.profile.schema import WorkAuthorization
+        if profile.work_authorization in (WorkAuthorization.CITIZEN, WorkAuthorization.PERMANENT_RESIDENT):
+            return "No"
+        return "Yes"
+
+    if field_path == "open_to_remote_display":
+        return "Yes" if profile.open_to_remote else "No"
+
     if field_path == "expected_salary_display":
         if profile.expected_salary:
             return f"{profile.expected_salary.currency} {profile.expected_salary.min_amount:,} - {profile.expected_salary.max_amount:,}"
@@ -84,43 +113,204 @@ def resolve_profile_value(profile: UserProfile, field_path: str) -> str | None:
         if isinstance(current, bool):
             return "Yes" if current else "No"
             
+        val_str = str(current).strip()
+        if not val_str:
+            return None
+
         return str(current)
     except Exception:
         return None
 
+def is_affirmative_option(text: str) -> bool:
+    """Check if an option text represents an affirmative choice (Yes, True, Agree, etc.)."""
+    if not text:
+        return False
+    clean = text.lower().strip()
+    if clean in ("yes", "y", "true", "1", "agree", "i agree"):
+        return True
+    has_negation = bool(re.search(r"\b(?:no|not|non|never|disagree|without|unauthorized|decline)\b", clean))
+    if has_negation:
+        return False
+    return bool(re.search(r"\b(?:yes|true|agree|authorized|eligible)\b", clean))
+
+
+def is_negative_option(text: str) -> bool:
+    """Check if an option text represents a negative choice (No, False, Disagree, etc.)."""
+    if not text:
+        return False
+    clean = text.lower().strip()
+    if clean in ("no", "n", "false", "0", "disagree", "i disagree"):
+        return True
+    if bool(re.search(r"\b(?:notice|normal|nonprofit|novel)\b", clean)):
+        return False
+    return bool(re.search(r"\b(?:no|not|never|disagree|unauthorized|decline|without)\b", clean)) or clean.startswith("non-")
+
+
 def match_field_to_profile(field: FormField, profile: UserProfile) -> tuple[str | None, str]:
-    if not field.label and not field.name:
+    if not field.label and not field.name and not getattr(field, "group_label", None):
         return None, "unknown"
         
     normalized_label = (field.label or field.name or "").lower().strip()
     
-    # 1. Check common exact field mappings
-    for key, path in COMMON_FIELD_MAP.items():
-        if key in normalized_label:
-            val = resolve_profile_value(profile, path)
-            if val is not None:
-                return val, "profile"
+    from applygenie.profile.schema import WorkAuthorization
+
+    is_radio = (field.field_type == "radio")
+    label_is_binary = is_affirmative_option(field.label or "") or is_negative_option(field.label or "")
+
+    # For radio buttons with binary labels ("Yes"/"No"), question intent comes from group/container context
+    if is_radio and label_is_binary:
+        q_context = " ".join(p.lower() for p in [
+            getattr(field, "group_label", None) or "",
+            field.name or "",
+            field.element_id or "",
+        ] if p).strip()
+    elif is_radio and getattr(field, "group_label", None):
+        q_context = (field.group_label or "").lower().strip()
+    else:
+        context_parts = [
+            getattr(field, "group_label", None) or "",
+            field.label or "",
+            field.name or "",
+            field.element_id or "",
+        ]
+        q_context = " ".join(p.lower() for p in context_parts if p).strip()
+
+    # 1. High-priority question intent recognition:
+    # Sponsorship (must precede work authorization check)
+    sponsorship_terms = (
+        "require sponsorship",
+        "visa sponsorship",
+        "future sponsorship",
+        "sponsorship now or in the future",
+        "require visa",
+        "sponsorship",
+        "need sponsorship",
+        "sponsorship required",
+    )
+    if any(re.search(rf"\b{re.escape(term)}\b", q_context) for term in sponsorship_terms):
+        if profile.work_authorization in (WorkAuthorization.CITIZEN, WorkAuthorization.PERMANENT_RESIDENT):
+            return "No", "profile"
+        return "Yes", "profile"
+
+    # Work Authorization / Eligibility (when not asking for sponsorship)
+    auth_terms = (
+        "authorized to work",
+        "legally authorized",
+        "work authorization",
+        "eligible to work",
+        "legal right to work",
+        "employment authorization",
+        "authorization to work",
+        "work permit",
+    )
+    if any(re.search(rf"\b{re.escape(term)}\b", q_context) for term in auth_terms):
+        if profile.work_authorization in (WorkAuthorization.CITIZEN, WorkAuthorization.PERMANENT_RESIDENT):
+            return "Yes", "profile"
+        return "No", "profile"
+
+    # Remote work
+    remote_terms = (
+        "open to remote",
+        "work remotely",
+        "remote work",
+        "remote role",
+        "remote position",
+        "willing to work remotely",
+    )
+    if any(re.search(rf"\b{re.escape(term)}\b", q_context) for term in remote_terms):
+        return ("Yes" if profile.open_to_remote else "No"), "profile"
+
+    # Relocation
+    relocate_terms = (
+        "willing to relocate",
+        "open to relocate",
+        "open to relocation",
+        "relocation",
+        "relocate",
+    )
+    if any(re.search(rf"\b{re.escape(term)}\b", q_context) for term in relocate_terms):
+        return ("Yes" if profile.willing_to_relocate else "No"), "profile"
+
+    # 2. Check common exact field mappings with word boundaries and collision guards
+    sorted_field_map = sorted(COMMON_FIELD_MAP.items(), key=lambda kv: len(kv[0]), reverse=True)
+    
+    for key, path in sorted_field_map:
+        # Match using word boundaries so "city" doesn't match "ethnicity", "state" doesn't match "statement"
+        if not re.search(rf"\b{re.escape(key)}\b", normalized_label):
+            continue
+
+        # Guard common substring/phrase collisions:
+        # Guard 1: "city" must not match "ethnicity"
+        if key == "city" and "ethnicity" in normalized_label:
+            continue
+
+        # Guard 2: "state" must not match "statement of purpose" or "statement"
+        if key == "state" and "statement" in normalized_label:
+            continue
+
+        # Guard 3: Candidate name fields ("name", "full name", "first name", "last name") must not match company/employer/school/user/emergency/reference name
+        if key in ("name", "full name", "first name", "last name"):
+            if any(term in normalized_label for term in (
+                "company", "employer", "organization", "school", "university", "college",
+                "previous", "user", "username", "emergency", "reference", "supervisor", "manager", "account"
+            )):
+                continue
+
+        # Guard 4: "title" must not match prefixes/honorifics/salutations
+        if key == "title":
+            if any(term in normalized_label for term in ("mr", "ms", "mrs", "dr", "honorific", "prefix", "salutation")):
+                continue
+            if field.options and any(opt.strip().lower() in ("mr", "mr.", "ms", "ms.", "mrs", "mrs.", "dr", "dr.", "miss", "prof", "prof.") for opt in field.options):
+                continue
+            extra_identifiers = ((field.name or "") + " " + (field.element_id or "")).lower()
+            if any(term in extra_identifiers for term in ("salutation", "prefix", "honorific")):
+                continue
+
+        val = resolve_profile_value(profile, path)
+        if val is not None:
+            return val, "profile"
                 
     # 2. Check custom answers bank using question pattern matching
     custom_ans = profile.get_custom_answer(normalized_label)
     if custom_ans:
         return custom_ans, "custom_answer"
         
-    # Check keyword overlaps in custom_answers
+    # Check exact word-boundary regex matching or whole-phrase matching for custom_answers
+    # (Avoids loose word splitting on length >= 3 words like "you" or "work")
+    clean_label = " ".join(re.sub(r"[^\w\s]", " ", normalized_label).lower().split())
     for q_pattern, ans in profile.custom_answers.items():
-        words = q_pattern.lower().split()
-        if any(w in normalized_label for w in words if len(w) >= 3):
+        clean_q = " ".join(re.sub(r"[^\w\s]", " ", q_pattern).lower().split())
+        if not clean_q:
+            continue
+        # Whole-phrase match with word boundaries
+        if re.search(rf"\b{re.escape(clean_q)}\b", clean_label):
             return ans, "custom_answer"
+        # If the pattern is an explicit regex pattern, test safely with word boundaries
+        if any(c in q_pattern for c in ("|", "^", "$", "(?i)")):
+            try:
+                if re.search(rf"\b(?:{q_pattern})\b", normalized_label, re.IGNORECASE):
+                    return ans, "custom_answer"
+            except re.error:
+                pass
             
     # Generic pitch fallback for motivation/candidate questions
-    if any(k in normalized_label for k in ("why", "best candidate", "hire", "about yourself", "cover letter")):
+    pitch_keywords = (
+        "why should we hire you",
+        "why do you want to work",
+        "why are you the best candidate",
+        "why hire",
+        "tell me about yourself",
+        "about yourself",
+        "cover letter",
+    )
+    if any(re.search(rf"\b{re.escape(k)}\b", normalized_label) for k in pitch_keywords):
         ans = profile.get_custom_answer("why should we hire you") or profile.custom_answers.get("why should we hire you")
         if ans:
             return ans, "custom_answer"
             
     return None, "unknown"
 
-def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile) -> list[FillResult]:
+def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, kinetic: bool = False) -> list[FillResult]:
     results = []
     
     for field in fields:
@@ -134,33 +324,107 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile) -
             results.append(FillResult(field, None, False, "user_input_needed", "Could not map to profile"))
             continue
             
+        # Target frame resolution for iframes
+        target = page
+        if hasattr(page, "frames") and isinstance(page.frames, (list, tuple)) and getattr(field, "frame_index", 0) > 0:
+            if field.frame_index < len(page.frames):
+                target = page.frames[field.frame_index]
+
         try:
             if field.field_type in ("text", "email", "tel", "url", "password", "number", "date"):
-                page.fill(field.selector, value)
+                if kinetic:
+                    from applygenie.browser.anti_detection import human_type
+                    human_type(target, field.selector, value)
+                else:
+                    target.fill(field.selector, value)
             elif field.field_type == "textarea":
-                page.fill(field.selector, value)
+                if kinetic:
+                    from applygenie.browser.anti_detection import human_type
+                    human_type(target, field.selector, value)
+                else:
+                    target.fill(field.selector, value)
             elif field.field_type == "select" and field.options:
                 # Basic matching for select options
                 matched = False
                 for opt in field.options:
                     if value.lower() in opt.lower() or opt.lower() in value.lower():
-                        page.select_option(field.selector, label=opt)
+                        target.select_option(field.selector, label=opt)
                         matched = True
                         break
                 if not matched:
                     results.append(FillResult(field, value, False, "user_input_needed", "Select option not found"))
                     continue
             elif field.field_type == "checkbox":
-                if value.lower() in ("true", "yes", "1", "on"):
-                    page.check(field.selector)
-                else:
-                    page.uncheck(field.selector)
+                val_norm = str(value).strip().lower()
+                is_true = val_norm in ("true", "yes", "1", "on")
+                try:
+                    if is_true:
+                        target.check(field.selector)
+                    else:
+                        target.uncheck(field.selector)
+                except Exception:
+                    # If check/uncheck fails (e.g. custom styled checkbox), check current state before clicking
+                    try:
+                        currently_checked = target.is_checked(field.selector) if hasattr(target, "is_checked") else False
+                        if (is_true and not currently_checked) or (not is_true and currently_checked):
+                            target.click(field.selector)
+                    except Exception:
+                        target.click(field.selector)
             elif field.field_type == "radio":
-                # Would need more complex logic to select the right radio button
-                results.append(FillResult(field, value, False, "user_input_needed", "Radio button handling complex"))
-                continue
+                opt_label = (field.label or "").strip()
+                opt_val = (field.current_value or "").strip()
+                combined_opt = f"{opt_label} {opt_val}".strip()
+                val_str = str(value).strip()
+                val_lower = val_str.lower()
+
+                target_affirmative = val_lower in ("yes", "true", "1")
+                target_negative = val_lower in ("no", "false", "0")
+
+                should_select = False
+
+                # 1. Binary radio button option (Yes / No)
+                if is_affirmative_option(combined_opt):
+                    should_select = target_affirmative
+                elif is_negative_option(combined_opt):
+                    should_select = target_negative
+                else:
+                    # 2. Categorical option (e.g. "U.S. Citizen", "Require Visa Sponsorship")
+                    from applygenie.profile.schema import WorkAuthorization
+                    combined_lower = combined_opt.lower()
+
+                    is_citizen_opt = bool(re.search(r"\b(?:citizen|citizenship)\b", combined_lower) and not re.search(r"\b(?:non|not)\b", combined_lower))
+                    is_pr_opt = bool(re.search(r"\b(?:permanent resident|green card)\b", combined_lower))
+                    is_visa_opt = bool(re.search(r"\b(?:sponsorship|visa|h-?1b|opt)\b", combined_lower) and not re.search(r"\b(?:not?|no|without|dont)\b", combined_lower))
+
+                    if is_citizen_opt or is_pr_opt or is_visa_opt:
+                        if profile.work_authorization == WorkAuthorization.CITIZEN:
+                            should_select = is_citizen_opt
+                        elif profile.work_authorization == WorkAuthorization.PERMANENT_RESIDENT:
+                            should_select = is_pr_opt or is_citizen_opt
+                        elif profile.work_authorization == WorkAuthorization.VISA_REQUIRED:
+                            should_select = is_visa_opt
+                    else:
+                        # 3. Text/value exact or substring match
+                        should_select = bool(val_lower and (val_lower in combined_lower or combined_lower in val_lower))
+
+                if should_select:
+                    if kinetic:
+                        from applygenie.browser.anti_detection import human_click
+                        human_click(target, field.selector)
+                    else:
+                        try:
+                            target.check(field.selector)
+                        except Exception:
+                            target.click(field.selector)
+                    results.append(FillResult(field, value, True, source, f"Selected radio option '{opt_label or opt_val}'"))
+                    from applygenie.browser.anti_detection import human_delay
+                    human_delay(0.1, 0.3)
+                    continue
+                else:
+                    results.append(FillResult(field, value, True, source, f"Radio option '{opt_label or opt_val}' left unselected (alternate chosen)"))
+                    continue
                 
-            from applygenie.browser.stealth import human_delay
+            from applygenie.browser.anti_detection import human_delay
             human_delay(0.2, 0.5)
             
             results.append(FillResult(field, value, True, source, "Filled successfully"))

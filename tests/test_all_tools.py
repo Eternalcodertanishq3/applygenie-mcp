@@ -47,6 +47,7 @@ EXPECTED_TOOLS = [
     "browser_navigate",
     "browser_get_page_text",
     "browser_get_page_screenshot",
+    "browser_get_accessibility_tree",
     "browser_detect_form_fields",
     "browser_fill_detected_form",
     "browser_upload_resume",
@@ -59,6 +60,8 @@ EXPECTED_TOOLS = [
     "get_tracked_applications",
     "search_tracked_applications",
     "get_application_analytics",
+    "delete_application",
+    "get_weekly_application_velocity",
 
     # 5. Mock Interview Engine
     "start_mock_interview",
@@ -70,10 +73,10 @@ EXPECTED_TOOLS = [
 
 
 @pytest.mark.asyncio
-async def test_all_45_tools_registered():
+async def test_all_tools_registered():
     tools = await mcp.list_tools()
     tool_names = {t.name for t in tools}
-    assert len(tools) == 45, f"Expected 45 tools, found {len(tools)}"
+    assert len(tools) == len(EXPECTED_TOOLS), f"Expected {len(EXPECTED_TOOLS)} tools, found {len(tools)}"
     for expected in EXPECTED_TOOLS:
         assert expected in tool_names, f"Missing expected tool: {expected}"
 

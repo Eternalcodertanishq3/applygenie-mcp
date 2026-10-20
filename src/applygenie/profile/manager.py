@@ -29,11 +29,31 @@ def load_profile() -> UserProfile | None:
         logger.error(f"Failed to load profile: {e}")
         return None
 
+import os
+import tempfile
+
 def save_profile(profile: UserProfile) -> str:
-    """Save profile to PROFILE_PATH, return filepath."""
+    """Save profile to PROFILE_PATH atomically, return filepath."""
     path = Path(PROFILE_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    content = profile.model_dump_json(indent=2)
+    
+    tmp_path = None
+    try:
+        # Write to a temporary file in the same directory to ensure atomic rename
+        with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False, encoding="utf-8", suffix=".tmp") as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            tmp_file.write(content)
+            tmp_file.flush()
+            os.fsync(tmp_file.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
+        raise
     return str(path)
 
 def create_profile(**kwargs) -> UserProfile:

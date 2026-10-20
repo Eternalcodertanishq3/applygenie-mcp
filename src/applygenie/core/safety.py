@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from collections import deque
@@ -69,6 +70,18 @@ class SafetyManager:
             time.sleep(MIN_ACTION_DELAY - elapsed)
         self.last_action_time = time.time()
 
+    async def enforce_delay_async(self) -> None:
+        """Non-blocking delay enforcement using asyncio.sleep to prevent freezing FastMCP event loop."""
+        now = time.time()
+        elapsed = now - self.last_action_time
+        if elapsed < MIN_ACTION_DELAY:
+            await asyncio.sleep(MIN_ACTION_DELAY - elapsed)
+        self.last_action_time = time.time()
+
+    async def check_rate_limit_async(self) -> None:
+        """Non-blocking rate limit verification."""
+        self.check_rate_limit()
+
     def log_action(self, action_type: ActionType, parameters: dict[str, Any], result: str, success: bool = True) -> None:
         record = ActionRecord(
             timestamp=datetime.now(),
@@ -118,6 +131,23 @@ def safe_action(action_type: ActionType):
                 safety.check_rate_limit()
                 safety.enforce_delay()
                 result = func(*args, **kwargs)
+                safety.log_action(action_type, {"args": args, "kwargs": kwargs}, str(result), success=True)
+                return result
+            except Exception as e:
+                safety.log_action(action_type, {"args": args, "kwargs": kwargs}, str(e), success=False)
+                raise e
+        return wrapper
+    return decorator
+
+
+def safe_action_async(action_type: ActionType):
+    """Async variant of safe_action using non-blocking delays and rate limit verification."""
+    def decorator(func):
+        async def wrapper(*args, **kwargs):
+            try:
+                await safety.check_rate_limit_async()
+                await safety.enforce_delay_async()
+                result = await func(*args, **kwargs)
                 safety.log_action(action_type, {"args": args, "kwargs": kwargs}, str(result), success=True)
                 return result
             except Exception as e:

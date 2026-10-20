@@ -37,3 +37,7 @@ data/
 
 # MCP Publisher
 mcp-publisher*
+
+# Testing & Coverage
+.coverage
+.pytest_cache/

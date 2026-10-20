@@ -13,11 +13,16 @@ def _parse_key(key_name: str) -> Union[Key, KeyCode]:
     """Map string names to pynput key objects."""
     key_map = {
         "enter": Key.enter,
+        "return": Key.enter,
         "tab": Key.tab,
         "backspace": Key.backspace,
         "delete": Key.delete,
+        "del": Key.delete,
         "escape": Key.esc,
+        "esc": Key.esc,
         "space": Key.space,
+        "caps_lock": Key.caps_lock,
+        "capslock": Key.caps_lock,
         "up": Key.up,
         "down": Key.down,
         "left": Key.left,
@@ -25,17 +30,37 @@ def _parse_key(key_name: str) -> Union[Key, KeyCode]:
         "home": Key.home,
         "end": Key.end,
         "pageup": Key.page_up,
+        "page_up": Key.page_up,
         "pagedown": Key.page_down,
+        "page_down": Key.page_down,
+        "insert": Key.insert,
+        "ins": Key.insert,
         "ctrl": Key.ctrl,
+        "control": Key.ctrl,
         "alt": Key.alt,
         "shift": Key.shift,
         "win": Key.cmd,
+        "windows": Key.cmd,
+        "cmd": Key.cmd,
+        "super": Key.cmd,
+        "print_screen": Key.print_screen,
+        "prtsc": Key.print_screen,
+        "scroll_lock": Key.scroll_lock,
+        "num_lock": Key.num_lock,
+        "pause": Key.pause,
+        "menu": Key.menu,
     }
     for i in range(1, 13):
         key_map[f"f{i}"] = getattr(Key, f"f{i}")
 
-    key_name = key_name.lower().strip()
-    return key_map.get(key_name) or KeyCode.from_char(key_name)
+    norm_key = key_name.lower().strip()
+    if norm_key in key_map:
+        return key_map[norm_key]
+
+    if len(norm_key) == 1:
+        return KeyCode.from_char(norm_key)
+
+    raise ValueError(f"Unsupported key: {key_name}")
 
 def _randomized_delay(interval: float):
     """Wait for an interval with +/- 30% jitter."""

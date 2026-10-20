@@ -92,8 +92,19 @@ def get_connection():
         conn.close()
 
 
-def initialize_database() -> None:
-    """Create the database and tables if they don't exist."""
+_initialized: bool = False
+_initialized_path: Path | None = None
+
+
+def initialize_database(force: bool = False) -> None:
+    """Create the database and tables if they don't exist.
+    
+    Uses cached flag _initialized to avoid re-executing full DDL on every single read/write call.
+    """
+    global _initialized, _initialized_path
+    if _initialized and not force and _initialized_path == DATABASE_PATH and DATABASE_PATH.exists():
+        return
+
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with get_connection() as conn:
@@ -115,10 +126,16 @@ def initialize_database() -> None:
         else:
             logger.debug(f"Database already at schema version {current_version}")
 
+    _initialized = True
+    _initialized_path = DATABASE_PATH
+
 
 def reset_database() -> None:
     """Drop and recreate all tables. USE WITH CAUTION."""
+    global _initialized, _initialized_path
+    _initialized = False
+    _initialized_path = None
     if DATABASE_PATH.exists():
         DATABASE_PATH.unlink()
-    initialize_database()
+    initialize_database(force=True)
     logger.warning("Database has been reset.")

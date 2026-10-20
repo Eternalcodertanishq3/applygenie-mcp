@@ -9,6 +9,7 @@ It registers tools across all 5 operational pillars:
 5. Mock Interview Preparation (Coding hint ladders, STAR behavioral coaching, system design)
 """
 
+import asyncio
 import base64
 import json
 import logging
@@ -56,7 +57,10 @@ from applygenie.tracker.models import (
     search_applications as db_search_applications,
     delete_application as db_delete_application,
 )
-from applygenie.tracker.analytics import get_application_stats, get_weekly_application_velocity
+from applygenie.tracker.analytics import (
+    get_application_stats,
+    get_weekly_application_velocity as db_get_weekly_velocity,
+)
 
 # Mock Interview Engine
 from applygenie.interview.engine import session_engine
@@ -238,11 +242,10 @@ def search_windows(pattern: str) -> list[dict[str, Any]]:
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
-def wait_seconds(seconds: float = 1.0) -> str:
+async def wait_seconds(seconds: float = 1.0) -> str:
     """Pause execution for a specified duration (capped at 30 seconds for safety)."""
-    import time
-    seconds = min(seconds, 30.0)
-    time.sleep(seconds)
+    seconds = min(max(0.0, float(seconds)), 30.0)
+    await asyncio.sleep(seconds)
     return f"Waited {seconds} seconds."
 
 
@@ -395,6 +398,27 @@ def parse_resume_file(filepath: str) -> dict[str, Any]:
 
 
 # ═══════════════════════════════════════════════════════════
+# Browser Tool Async Helpers
+# ═══════════════════════════════════════════════════════════
+
+
+async def async_browser_delay(seconds: float = 1.0) -> None:
+    """Non-blocking delay helper for browser automation pacing using asyncio.sleep."""
+    await asyncio.sleep(max(0.0, float(seconds)))
+
+
+async def async_wait_for_condition(check_fn, timeout: float = 10.0, interval: float = 0.2) -> bool:
+    """Wait for condition non-blockingly using asyncio.sleep without freezing FastMCP loop."""
+    import time
+    start = time.time()
+    while time.time() - start < timeout:
+        if check_fn():
+            return True
+        await asyncio.sleep(interval)
+    return False
+
+
+# ═══════════════════════════════════════════════════════════
 # Phase 3 Tools: Browser Automation & Form Filling
 # ═══════════════════════════════════════════════════════════
 
@@ -428,7 +452,14 @@ def browser_get_page_screenshot() -> MCPImage:
     """Capture a screenshot of the current active browser tab."""
     engine = _get_browser_engine()
     b64 = engine.get_page_screenshot()
-    return MCPImage(data=b64, format="jpeg")
+    return MCPImage(data=base64.b64decode(b64), format="jpeg")
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
+def browser_get_accessibility_tree() -> Any:
+    """Retrieve accessibility tree snapshot to observe custom comboboxes, ARIA listboxes, and dialogs."""
+    engine = _get_browser_engine()
+    return engine.get_accessibility_tree()
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
@@ -459,8 +490,8 @@ def browser_detect_form_fields() -> dict[str, Any]:
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
-def browser_fill_detected_form() -> dict[str, Any]:
-    """Intelligently map profile data and fill all detected form fields on the current page."""
+def browser_fill_detected_form(kinetic: bool = False) -> dict[str, Any]:
+    """Intelligently map profile data and fill all detected form fields on the current page with optional kinetic biometrics."""
     profile = load_profile()
     if not profile:
         return {"error": "No user profile found. Please run setup_user_profile first."}
@@ -471,10 +502,10 @@ def browser_fill_detected_form() -> dict[str, Any]:
 
     page = engine.get_page()
     fields = detect_form_fields(page)
-    results = fill_form_fields(page, fields, profile)
+    results = fill_form_fields(page, fields, profile, kinetic=kinetic)
     report = generate_fill_report(results)
 
-    safety.log_action(ActionType.FORM_FILL, {"fields_count": len(fields)}, report)
+    safety.log_action(ActionType.FORM_FILL, {"fields_count": len(fields), "kinetic": kinetic}, report)
     return {
         "status": "completed",
         "filled_report": report,
@@ -498,8 +529,13 @@ def browser_upload_resume(filepath: str | None = None) -> str:
 
     page = engine.get_page()
     fields = detect_form_fields(page)
-    res = upload_resume(page, fields, profile or UserProfile(first_name="", last_name="", email="", phone="", location=Location(city="", country="")))
-    safety.log_action(ActionType.FILE_UPLOAD, {"file": target_path}, res)
+    res = upload_resume(
+        page,
+        fields,
+        profile or UserProfile(first_name="", last_name="", email="", phone="", location=Location(city="", country="")),
+        target_path,
+    )
+    safety.log_action(ActionType.FILE_UPLOAD, {"file": target_path}, res, success="Successfully" in res)
     return res
 
 
@@ -520,7 +556,21 @@ def browser_submit_form(confirm: bool = False) -> str:
     if not btn:
         return "Could not unambiguously detect the submit button. Please inspect the page."
 
-    page.click(btn)
+    # Look across frames to click submit button in the correct frame
+    frames = getattr(page, "frames", [page]) if hasattr(page, "frames") and isinstance(page.frames, (list, tuple)) else [page]
+    clicked = False
+    for frame in frames:
+        try:
+            if hasattr(frame, "locator") and frame.locator(btn).count() > 0:
+                frame.click(btn)
+                clicked = True
+                break
+        except Exception:
+            continue
+
+    if not clicked:
+        page.click(btn)
+
     safety.log_action(ActionType.FORM_SUBMIT, {"button": btn}, "submitted", success=True)
     return f"Successfully clicked submit button ({btn})."
 
@@ -597,6 +647,19 @@ def search_tracked_applications(query: str) -> list[dict[str, Any]]:
 def get_application_analytics() -> dict[str, Any]:
     """Get aggregated statistics: total applications, interview conversion rate, offer rate, top portals."""
     return get_application_stats()
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': True, 'idempotentHint': True, 'openWorldHint': False})
+def delete_application(application_id: int) -> str:
+    """Delete a tracked job application record by its database ID."""
+    return db_delete_application(application_id)
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def get_weekly_application_velocity() -> list[dict[str, Any]]:
+    """Get the count of applications submitted grouped by week for the last 12 weeks."""
+    return db_get_weekly_velocity()
+
 
 
 # ═══════════════════════════════════════════════════════════
@@ -679,6 +742,8 @@ def main():
     """Start the ApplyGenie MCP server."""
     ensure_data_dirs()
     setup_logging()
+    from applygenie.tracker.database import initialize_database
+    initialize_database()
     logger.info(f"Starting {APP_NAME} v{APP_VERSION} (MCP Stdio)")
     mcp.run()
 

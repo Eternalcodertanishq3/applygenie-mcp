@@ -15,10 +15,13 @@ class SystemDesignInterviewer:
     def __init__(self, question: SystemDesignQuestion) -> None:
         self.question = question
         self.current_phase_index = 0
+        self.proposals: list[dict[str, str]] = []
 
     @property
     def current_phase(self) -> str:
-        return PHASES[min(self.current_phase_index, len(PHASES) - 1)]
+        if self.current_phase_index < len(PHASES):
+            return PHASES[self.current_phase_index]
+        return "Debrief & Conclusion"
 
     def get_initial_brief(self) -> str:
         """Provide initial problem statement and Phase 1 prompt."""
@@ -33,7 +36,11 @@ class SystemDesignInterviewer:
     def advance_phase(self, candidate_input: str) -> dict[str, Any]:
         """Process candidate input for current phase and move to next checkpoint."""
         phase_completed = self.current_phase
-        self.current_phase_index = min(self.current_phase_index + 1, len(PHASES) - 1)
+        self.proposals.append({
+            "phase": phase_completed,
+            "proposal": candidate_input,
+        })
+        self.current_phase_index = min(self.current_phase_index + 1, len(PHASES))
 
         match self.current_phase_index:
             case 1:
@@ -58,9 +65,14 @@ class SystemDesignInterviewer:
             case _:
                 next_prompt = "Interview phases complete. Ready for holistic architectural debrief."
 
+        word_count = len(candidate_input.split())
+        ack = f"Received proposal for {phase_completed} ({word_count} words recorded)."
+
         return {
             "phase_completed": phase_completed,
             "next_phase": self.current_phase,
+            "acknowledgment": ack,
+            "candidate_proposal": candidate_input,
             "interviewer_prompt": next_prompt,
-            "is_final_phase": self.current_phase_index >= len(PHASES) - 1,
+            "is_final_phase": self.current_phase_index >= len(PHASES),
         }
