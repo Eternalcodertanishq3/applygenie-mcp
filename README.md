@@ -9,7 +9,7 @@
 [![PyPI](https://img.shields.io/pypi/v/applygenie-mcp.svg)](https://pypi.org/project/applygenie-mcp/)
 [![Total Downloads](https://img.shields.io/pepy/dt/applygenie-mcp?color=blue&label=total%20downloads)](https://pepy.tech/project/applygenie-mcp)
 [![Monthly Downloads](https://img.shields.io/pypi/dm/applygenie-mcp.svg?color=blue&label=downloads%2Fmonth)](https://pypi.org/project/applygenie-mcp/)
-[![MCPRush Grade A](https://img.shields.io/badge/MCPRush-Grade%20A%20%7C%2095%2F100-brightgreen.svg)](https://mcprush.com/eternalcodertanishq3/applygenie-mcp)
+[![mcprush](https://img.shields.io/endpoint?url=https%3A%2F%2Fmcprush.com%2Fbadge%2Fapplygenie-mcp%2Fshields.json)](https://mcprush.com/to/applygenie-mcp?ref=badge)
 [![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
 [![Changelog](https://img.shields.io/badge/Changelog-v0.2.0-blueviolet.svg)](CHANGELOG.md)
 
