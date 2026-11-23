@@ -1,14 +1,14 @@
 [project]
 name = "applygenie-mcp"
-version = "0.2.0"
-description = "ApplyGenie — Your magical AI assistant that grants your job wishes. MCP server for desktop automation, job application form filling, and mock interview preparation."
+version = "0.3.0"
+description = "ApplyGenie — Your magical AI assistant that grants your job wishes. MCP server for desktop automation, job scraping, application tracking, form filling, and mock interview preparation."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [{ name = "Tanishq Mangal", email = "tanishkmangal3@gmail.com" }]
-keywords = ["mcp", "job-application", "automation", "interview", "copilot", "applygenie"]
+keywords = ["mcp", "job-application", "automation", "scraper", "tracker", "interview", "copilot", "applygenie"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: End Users/Desktop",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -26,6 +26,10 @@ dependencies = [
     "pynput>=1.7",
     "Pillow>=10.0",
     "pydantic>=2.0",
+    "beautifulsoup4>=4.12",
+    "httpx>=0.24",
+    "python-docx>=1.0",
+    "pypdf>=4.0",
 ]
 
 [project.optional-dependencies]
@@ -35,6 +39,7 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.4"]
 
 [project.scripts]
 applygenie-mcp = "applygenie.server:main"
+applygenie = "applygenie.server:main"
 
 [build-system]
 requires = ["hatchling"]

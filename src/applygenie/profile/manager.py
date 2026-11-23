@@ -1,21 +1,36 @@
-"""User profile manager — CRUD operations on local JSON profile file."""
+"""User profile manager — CRUD operations on local JSON profile file and resume synchronization."""
 
 import json
 import logging
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
 try:
     from applygenie.config import PROFILE_PATH
 except ImportError:
-    import os
     PROFILE_PATH = Path(os.environ.get("APPLYGENIE_PROFILE_PATH", Path.home() / ".applygenie" / "profile.json"))
 
 from applygenie.profile.schema import (
-    UserProfile, Education, Experience, Project, Certification, Language, Location, SalaryRange
+    UserProfile,
+    Education,
+    Experience,
+    Project,
+    Certification,
+    Language,
+    Location,
+    SalaryRange,
+)
+from applygenie.profile.resume_parser import (
+    parse_resume_file,
+    parse_resume_text,
+    extract_skills_with_ontology,
+    extract_career_trajectory,
 )
 
 logger = logging.getLogger(__name__)
+
 
 def load_profile() -> UserProfile | None:
     """Load profile from PROFILE_PATH, return None if not exists."""
@@ -29,15 +44,13 @@ def load_profile() -> UserProfile | None:
         logger.error(f"Failed to load profile: {e}")
         return None
 
-import os
-import tempfile
 
 def save_profile(profile: UserProfile) -> str:
     """Save profile to PROFILE_PATH atomically, return filepath."""
     path = Path(PROFILE_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
     content = profile.model_dump_json(indent=2)
-    
+
     tmp_path = None
     try:
         # Write to a temporary file in the same directory to ensure atomic rename
@@ -56,11 +69,13 @@ def save_profile(profile: UserProfile) -> str:
         raise
     return str(path)
 
+
 def create_profile(**kwargs) -> UserProfile:
     """Create new profile from keyword args, save it."""
     profile = UserProfile(**kwargs)
     save_profile(profile)
     return profile
+
 
 def update_profile_field(field: str, value: Any) -> UserProfile:
     """Update a specific top-level field."""
@@ -71,6 +86,7 @@ def update_profile_field(field: str, value: Any) -> UserProfile:
     save_profile(profile)
     return profile
 
+
 def add_education(education: Education) -> UserProfile:
     """Append to education list."""
     profile = load_profile()
@@ -79,6 +95,7 @@ def add_education(education: Education) -> UserProfile:
     profile.education.append(education)
     save_profile(profile)
     return profile
+
 
 def add_experience(experience: Experience) -> UserProfile:
     """Append to experiences list."""
@@ -89,6 +106,7 @@ def add_experience(experience: Experience) -> UserProfile:
     save_profile(profile)
     return profile
 
+
 def add_project(project: Project) -> UserProfile:
     """Append to projects list."""
     profile = load_profile()
@@ -97,6 +115,7 @@ def add_project(project: Project) -> UserProfile:
     profile.projects.append(project)
     save_profile(profile)
     return profile
+
 
 def add_certification(cert: Certification) -> UserProfile:
     """Append to certifications list."""
@@ -107,8 +126,9 @@ def add_certification(cert: Certification) -> UserProfile:
     save_profile(profile)
     return profile
 
+
 def add_skill(skill: str) -> UserProfile:
-    """Append to skills list."""
+    """Append to skills list if not present."""
     profile = load_profile()
     if not profile:
         raise ValueError("Profile not found")
@@ -117,8 +137,24 @@ def add_skill(skill: str) -> UserProfile:
     save_profile(profile)
     return profile
 
+
+def update_skills(skills: list[str]) -> UserProfile:
+    """Bulk update candidate skills, merging and normalizing with ontology."""
+    profile = load_profile()
+    if not profile:
+        raise ValueError("Profile not found")
+    existing_lower = {s.lower(): s for s in profile.skills}
+    for sk in skills:
+        cleaned = sk.strip()
+        if cleaned and cleaned.lower() not in existing_lower:
+            profile.skills.append(cleaned)
+            existing_lower[cleaned.lower()] = cleaned
+    save_profile(profile)
+    return profile
+
+
 def save_custom_answer(question: str, answer: str) -> UserProfile:
-    """Save reusable answer."""
+    """Save reusable custom answer."""
     profile = load_profile()
     if not profile:
         raise ValueError("Profile not found")
@@ -126,8 +162,61 @@ def save_custom_answer(question: str, answer: str) -> UserProfile:
     save_profile(profile)
     return profile
 
-def get_profile_summary() -> dict:
-    """Return a concise summary."""
+
+def import_profile_from_resume(filepath_or_text: str | Path, overwrite: bool = False) -> UserProfile:
+    """Parse a resume file or text into an ApplyGenie profile and save it."""
+    path = Path(str(filepath_or_text))
+    if path.exists() and path.is_file():
+        parsed = parse_resume_file(path)
+    else:
+        parsed = parse_resume_text(str(filepath_or_text))
+
+    existing = load_profile()
+    if existing and not overwrite:
+        # Merge parsed resume data into existing profile
+        if parsed.skills:
+            existing_skills = set(existing.skills)
+            for s in parsed.skills:
+                if s not in existing_skills:
+                    existing.skills.append(s)
+        if parsed.experiences:
+            existing_roles = {(e.company.lower(), e.title.lower()) for e in existing.experiences}
+            for e in parsed.experiences:
+                if (e.company.lower(), e.title.lower()) not in existing_roles:
+                    existing.experiences.append(e)
+        if parsed.projects:
+            existing_projs = {p.name.lower() for p in existing.projects}
+            for p in parsed.projects:
+                if p.name.lower() not in existing_projs:
+                    existing.projects.append(p)
+        save_profile(existing)
+        return existing
+    else:
+        new_prof = parsed.to_user_profile()
+        save_profile(new_prof)
+        return new_prof
+
+
+def get_profile_skills_categorized() -> dict[str, list[str]]:
+    """Return profile skills organized by ontology category."""
+    profile = load_profile()
+    if not profile or not profile.skills:
+        return {}
+    res = extract_skills_with_ontology(" ".join(profile.skills))
+    return res["categorized"]
+
+
+def get_profile_chronology() -> dict[str, Any]:
+    """Return detailed career trajectory, timeline, and employment gaps."""
+    profile = load_profile()
+    if not profile or not profile.experiences:
+        return {"total_years": 0.0, "total_companies": 0, "gaps": [], "progression": []}
+    traj = extract_career_trajectory(profile.experiences)
+    return traj.model_dump()
+
+
+def get_profile_summary() -> dict[str, Any]:
+    """Return a concise summary of the candidate profile."""
     profile = load_profile()
     if not profile:
         return {}
@@ -140,15 +229,16 @@ def get_profile_summary() -> dict:
         "education_count": len(profile.education),
         "projects_count": len(profile.projects),
         "latest_education": profile.latest_education.degree if profile.latest_education else None,
-        "years_of_experience": profile.years_of_experience
+        "years_of_experience": profile.years_of_experience,
     }
 
-def export_profile_for_form() -> dict:
+
+def export_profile_for_form() -> dict[str, Any]:
     """Return flat dict suitable for form field mapping."""
     profile = load_profile()
     if not profile:
         return {}
-    
+
     flat = {
         "first_name": profile.first_name,
         "last_name": profile.last_name,

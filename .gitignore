@@ -41,3 +41,7 @@ mcp-publisher*
 # Testing & Coverage
 .coverage
 .pytest_cache/
+
+# Dumps & Temporary Artifacts
+repo_dump.txt
+

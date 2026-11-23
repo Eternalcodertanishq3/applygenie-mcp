@@ -359,15 +359,24 @@ def generate_anti_detection_script(profile: Optional[HardwareProfile] = None) ->
         const spoofVendor = "{p.vendor}";
         const spoofRenderer = "{p.renderer}";
         const patchGL = (proto) => {{
-            if (!proto || !proto.getParameter) return;
-            const origGetParameter = proto.getParameter;
-            proto.getParameter = markAsNative(function getParameter(param) {{
-                if (param === 37445) return spoofVendor; // UNMASKED_VENDOR_WEBGL
-                if (param === 37446) return spoofRenderer; // UNMASKED_RENDERER_WEBGL
-                if (param === 7936) return "{p.webgl_vendor}"; // VENDOR
-                if (param === 7937) return "{p.webgl_renderer}"; // RENDERER
-                return origGetParameter.apply(this, arguments);
-            }}, 'getParameter');
+            if (proto.getParameter) {{
+                const origGetParameter = proto.getParameter;
+                proto.getParameter = markAsNative(function getParameter(param) {{
+                    if (param === 37445) return spoofVendor; // UNMASKED_VENDOR_WEBGL
+                    if (param === 37446) return spoofRenderer; // UNMASKED_RENDERER_WEBGL
+                    if (param === 7936) return "{p.webgl_vendor}"; // VENDOR
+                    if (param === 7937) return "{p.webgl_renderer}"; // RENDERER
+                    if (param === 3379) return 16384; // MAX_TEXTURE_SIZE
+                    if (param === 34076) return 16384; // MAX_CUBE_MAP_TEXTURE_SIZE
+                    if (param === 34024) return 16384; // MAX_RENDERBUFFER_SIZE
+                    if (param === 34921) return 16; // MAX_VERTEX_ATTRIBS
+                    if (param === 36347) return 1024; // MAX_VERTEX_UNIFORM_VECTORS
+                    if (param === 36349) return 1024; // MAX_FRAGMENT_UNIFORM_VECTORS
+                    if (param === 34047) return 32; // MAX_COMBINED_TEXTURE_IMAGE_UNITS
+                    if (param === 34930) return 16; // MAX_TEXTURE_IMAGE_UNITS
+                    return origGetParameter.apply(this, arguments);
+                }}, 'getParameter');
+            }}
 
             if (proto.getExtension) {{
                 const origGetExtension = proto.getExtension;
@@ -448,6 +457,91 @@ def generate_anti_detection_script(profile: Optional[HardwareProfile] = None) ->
                 }}, 'copyFromChannel');
             }}
         }}
+    }} catch (e) {{}}
+
+    // 10. Screen & Window Geometry Coherence (prevents 0 outerWidth/outerHeight headless detection)
+    try {{
+        if (typeof window !== 'undefined') {{
+            if (!window.outerWidth || window.outerWidth === 0) {{
+                Object.defineProperty(window, 'outerWidth', {{
+                    get: markAsNative(function outerWidth() {{ return window.innerWidth || {p.viewport_width}; }}, 'get outerWidth'),
+                    configurable: true,
+                    enumerable: true
+                }});
+            }}
+            if (!window.outerHeight || window.outerHeight === 0) {{
+                Object.defineProperty(window, 'outerHeight', {{
+                    get: markAsNative(function outerHeight() {{ return (window.innerHeight || {p.viewport_height}) + 88; }}, 'get outerHeight'),
+                    configurable: true,
+                    enumerable: true
+                }});
+            }}
+        }}
+        if (typeof screen !== 'undefined') {{
+            const screenProto = Object.getPrototypeOf(screen) || screen;
+            Object.defineProperty(screenProto, 'availWidth', {{
+                get: markAsNative(function availWidth() {{ return {p.viewport_width}; }}, 'get availWidth'),
+                configurable: true,
+                enumerable: true
+            }});
+            Object.defineProperty(screenProto, 'availHeight', {{
+                get: markAsNative(function availHeight() {{ return {p.viewport_height} - 40; }}, 'get availHeight'),
+                configurable: true,
+                enumerable: true
+            }});
+            Object.defineProperty(screenProto, 'colorDepth', {{
+                get: markAsNative(function colorDepth() {{ return 24; }}, 'get colorDepth'),
+                configurable: true,
+                enumerable: true
+            }});
+            Object.defineProperty(screenProto, 'pixelDepth', {{
+                get: markAsNative(function pixelDepth() {{ return 24; }}, 'get pixelDepth'),
+                configurable: true,
+                enumerable: true
+            }});
+        }}
+    }} catch (e) {{}}
+
+    // 11. Network Information (navigator.connection)
+    try {{
+        const navProto = Object.getPrototypeOf(navigator);
+        if (!navigator.connection) {{
+            const conn = {{
+                downlink: 10,
+                effectiveType: "4g",
+                rtt: 50,
+                saveData: false,
+                onchange: null,
+                addEventListener: markAsNative(function addEventListener() {{}}, 'addEventListener'),
+                removeEventListener: markAsNative(function removeEventListener() {{}}, 'removeEventListener'),
+                dispatchEvent: markAsNative(function dispatchEvent() {{ return false; }}, 'dispatchEvent')
+            }};
+            Object.defineProperty(navProto, 'connection', {{
+                get: markAsNative(function connection() {{ return conn; }}, 'get connection'),
+                configurable: true,
+                enumerable: true
+            }});
+        }}
+    }} catch (e) {{}}
+
+    // 12. Touch Points, Vendor, and PDF Viewer Consistency
+    try {{
+        const navProto = Object.getPrototypeOf(navigator);
+        Object.defineProperty(navProto, 'maxTouchPoints', {{
+            get: markAsNative(function maxTouchPoints() {{ return 0; }}, 'get maxTouchPoints'),
+            configurable: true,
+            enumerable: true
+        }});
+        Object.defineProperty(navProto, 'pdfViewerEnabled', {{
+            get: markAsNative(function pdfViewerEnabled() {{ return true; }}, 'get pdfViewerEnabled'),
+            configurable: true,
+            enumerable: true
+        }});
+        Object.defineProperty(navProto, 'vendor', {{
+            get: markAsNative(function vendor() {{ return "Google Inc."; }}, 'get vendor'),
+            configurable: true,
+            enumerable: true
+        }});
     }} catch (e) {{}}
 }})();"""
 
@@ -806,6 +900,14 @@ CHALLENGE_SELECTORS: dict[str, list[str]] = {
         ".cf-turnstile",
         "#cf-turnstile",
         "div[data-sitekey][class*='turnstile']",
+        ".cf-turnstile-wrapper",
+        "div[id*='turnstile']",
+    ],
+    "cloudflare_interstitial": [
+        "div#challenge-running",
+        "div#challenge-stage",
+        "div.cf-browser-verification",
+        "div#challenge-error-title",
     ],
     "recaptcha": [
         "iframe[src*='recaptcha/api2']",
@@ -813,28 +915,53 @@ CHALLENGE_SELECTORS: dict[str, list[str]] = {
         "iframe[src*='google.com/recaptcha']",
         ".g-recaptcha",
         "#g-recaptcha-response",
+        "div.grecaptcha-badge",
     ],
     "hcaptcha": [
         "iframe[src*='hcaptcha.com']",
         ".h-captcha",
         "textarea[name='h-captcha-response']",
+        "div[data-sitekey][class*='h-captcha']",
     ],
     "datadome": [
         "iframe[src*='datadome']",
         "#datadome",
         "div[id*='datadome']",
+        "iframe[src*='geo.captcha-delivery.com']",
     ],
     "aws_waf": [
         "iframe[src*='awswaf']",
         "#aws-waf-captcha",
         "#waf-captcha",
+        "div[id*='aws-waf']",
+    ],
+    "akamai": [
+        "iframe[src*='akamai']",
+        "#ak-challenge",
+        ".sec-challenge",
+    ],
+    "perimeterx": [
+        "div[id*='px-captcha']",
+        "#px-captcha-wrapper",
+        "div[id^='px-']",
+    ],
+    "kasada": [
+        "#k-act",
+        "div[id^='kasada']",
+        "iframe[src*='k-act']",
+    ],
+    "arkoselabs": [
+        "iframe[src*='arkoselabs']",
+        "iframe[src*='funcaptcha']",
+        "#fc-iframe-wrap",
     ],
 }
 
 
 def detect_challenge(page: Any) -> ChallengeStatus:
-    """Detect presence of Cloudflare Turnstile, reCAPTCHA, hCaptcha, DataDome, or AWS WAF."""
+    """Detect presence of Cloudflare Turnstile/Interstitial, reCAPTCHA, hCaptcha, DataDome, AWS WAF, etc."""
     try:
+        # 1. Selector-based detection
         for ctype, selectors in CHALLENGE_SELECTORS.items():
             for selector in selectors:
                 try:
@@ -871,6 +998,21 @@ def detect_challenge(page: Any) -> ChallengeStatus:
                             )
                 except Exception:
                     continue
+
+        # 2. Page title interstitial heuristic (e.g. Cloudflare "Just a moment...")
+        if hasattr(page, "title"):
+            try:
+                title = page.title() or ""
+                if any(phrase in title for phrase in ("Just a moment...", "Attention Required! | Cloudflare", "Security Check")):
+                    return ChallengeStatus(
+                        detected=True,
+                        challenge_type="cloudflare_interstitial",
+                        selector=None,
+                        resolved=False,
+                        message=f"Detected cloudflare_interstitial via title: '{title}'",
+                    )
+            except Exception:
+                pass
 
         return ChallengeStatus(detected=False, resolved=True, message="No active challenge detected.")
     except Exception as e:

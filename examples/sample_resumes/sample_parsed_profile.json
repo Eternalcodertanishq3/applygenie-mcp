@@ -1,0 +1,97 @@
+{
+  "first_name": "Alex",
+  "last_name": "Mercer",
+  "email": "alex.mercer@example.com",
+  "phone": "+1 206-555-0149",
+  "location": {
+    "city": "Seattle",
+    "state": "WA",
+    "country": "USA",
+    "pin_code": "98101"
+  },
+  "linkedin_url": "https://linkedin.com/in/alex-mercer-dev",
+  "github_url": "https://github.com/alex-mercer",
+  "portfolio_url": "https://alexmercer.dev",
+  "website_url": "https://alexmercer.dev",
+  "skills": [
+    "Python",
+    "Go",
+    "TypeScript",
+    "SQL",
+    "Rust",
+    "Bash",
+    "FastAPI",
+    "Django",
+    "React",
+    "Next.js",
+    "Node.js",
+    "gRPC",
+    "PostgreSQL",
+    "Redis",
+    "Kafka",
+    "MongoDB",
+    "DynamoDB",
+    "AWS",
+    "Docker",
+    "Kubernetes",
+    "Terraform"
+  ],
+  "experiences": [
+    {
+      "title": "Senior Backend Engineer",
+      "company": "CloudScale Networks",
+      "start_date": "2022-03",
+      "end_date": "Present",
+      "description": "Architected event-driven payment processing pipeline scaling to 25k req/sec.",
+      "skills_used": ["Go", "Kafka", "PostgreSQL", "AWS", "Kubernetes", "Redis"],
+      "highlights": [
+        "Reduced p99 API latencies by 45% with Redis caching and PostgreSQL query indexing.",
+        "Migrated infrastructure to Amazon EKS using Terraform, slashing hosting costs by 30%."
+      ],
+      "is_internship": false
+    },
+    {
+      "title": "Software Engineer",
+      "company": "FinTech Ledger Systems",
+      "start_date": "2019-06",
+      "end_date": "2022-02",
+      "description": "Developed ledger accounting APIs handling $15M daily transaction volume.",
+      "skills_used": ["Python", "FastAPI", "Celery", "Redis", "OAuth2"],
+      "highlights": [
+        "Reduced ledger reconciliation discrepancy resolution times from 4 hours to under 5 minutes."
+      ],
+      "is_internship": false
+    }
+  ],
+  "education": [
+    {
+      "degree": "Bachelor of Science",
+      "field_of_study": "Computer Science",
+      "university": "University of Washington",
+      "graduation_year": 2019,
+      "gpa": 3.8,
+      "gpa_scale": 4.0
+    }
+  ],
+  "projects": [
+    {
+      "name": "DistriCache",
+      "description": "Distributed in-memory cache in Go implementing Raft consensus and consistent hashing.",
+      "tech_stack": ["Go", "Raft", "Distributed Systems"],
+      "github_url": "https://github.com/alex-mercer/districache"
+    }
+  ],
+  "notice_period": "2 weeks",
+  "willing_to_relocate": false,
+  "work_authorization": "CITIZEN",
+  "expected_salary": {
+    "min_amount": 170000,
+    "max_amount": 220000,
+    "currency": "USD",
+    "period": "yearly"
+  },
+  "custom_answers": {
+    "why should we hire you": "I combine 6+ years of distributed backend systems experience with a track record of reducing latencies by 45% and architecting resilient microservices.",
+    "greatest strength": "Designing fault-tolerant distributed systems and systematically optimizing query performance."
+  }
+}

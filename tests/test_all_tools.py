@@ -1,6 +1,6 @@
 """Comprehensive Tool Coverage and Annotation Verification Suite.
 
-Ensures all 45 MCP tools exposed by ApplyGenie are tested and verified,
+Ensures all 62 MCP tools exposed by ApplyGenie are tested and verified,
 validating explicit boolean declarations for all 4 modern MCP hints:
 1. readOnlyHint
 2. destructiveHint
@@ -12,7 +12,7 @@ import pytest
 from applygenie.server import mcp
 
 EXPECTED_TOOLS = [
-    # 1. Desktop Control
+    # 1. Desktop Control (17)
     "screenshot",
     "get_screen_size",
     "mouse_click",
@@ -31,7 +31,7 @@ EXPECTED_TOOLS = [
     "wait_seconds",
     "get_action_history",
 
-    # 2. Profile Management
+    # 2. Profile Management & Resume Matching (12)
     "get_user_profile",
     "get_user_profile_summary",
     "setup_user_profile",
@@ -41,8 +41,16 @@ EXPECTED_TOOLS = [
     "add_project_entry",
     "save_portal_custom_answer",
     "parse_resume_file",
+    "import_resume_to_profile",
+    "match_resume_to_job",
+    "generate_tailored_pitch",
 
-    # 3. Browser Automation & Form Filling
+    # 3. Deep Job Scraping & Extraction (3)
+    "scrape_job_posting",
+    "batch_scrape_jobs",
+    "extract_job_details",
+
+    # 4. Browser Automation & Form Filling (12)
     "browser_open",
     "browser_navigate",
     "browser_get_page_text",
@@ -50,20 +58,28 @@ EXPECTED_TOOLS = [
     "browser_get_accessibility_tree",
     "browser_detect_form_fields",
     "browser_fill_detected_form",
+    "browser_advance_wizard_step",
     "browser_upload_resume",
+    "browser_upload_cover_letter",
     "browser_submit_form",
     "browser_close",
 
-    # 4. Application Tracker
+    # 5. Application Tracker, Timeline & Analytics (13)
     "track_application",
     "update_application_progress",
+    "log_application_stage",
+    "get_application_timeline",
+    "add_interview_round_notes",
     "get_tracked_applications",
     "search_tracked_applications",
+    "export_applications",
+    "import_applications_data",
     "get_application_analytics",
     "delete_application",
     "get_weekly_application_velocity",
+    "get_response_time_analytics",
 
-    # 5. Mock Interview Engine
+    # 6. Mock Interview Engine (5)
     "start_mock_interview",
     "get_coding_hint",
     "analyze_behavioral_star_answer",

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.3.0] - 2026-11-23
+
+### 🧞‍♂️ 10x Enhancement: Deep Scraping, Resume Ontology, Stealth Browser & FTS5 Tracker
+
+#### Added
+* **Deep ATS Job Scraper (`src/applygenie/scraper/`):** Full deterministic parsing engine with native ATS extractors for Greenhouse, Lever, Workday, Ashby, Taleo, SmartRecruiters, BambooHR, LinkedIn, and Indeed, plus generic JSON-LD microdata fallback.
+* **Resume Ontology & Intelligence (`src/applygenie/profile/`):** Deep PDF and DOCX text extraction with 300+ technical skill taxonomy, career chronology detection, and experience gap analysis (`resume_parser.py`).
+* **Weighted Job Matcher & Pitch Synthesizer (`matcher.py`):** Calculates multi-variable overlap scores between candidates and job requirements, identifies missing skills, and synthesizes tailored recruiter DMs and cover letters.
+* **Enhanced Stealth Browser Automation (`src/applygenie/browser/`):** Dynamic form field detection across Shadow DOM, nested iframes, custom comboboxes, and file uploaders (`form_detector.py`, `form_filler.py`, `file_uploader.py`).
+* **Sovereign Application Tracker v2 (`src/applygenie/tracker/`):** Upgraded SQLite schema with FTS5 full-text indexing, funnel conversion metrics, weekly velocity analytics, and timeline logs.
+* **Architecture Blueprints & Client Configs:** Comprehensive system documentation (`docs/architecture.md`, `docs/tools_reference.md`) and pre-built MCP client configuration files for Claude Desktop, Cursor, Antigravity, and Windsurf.
+* **Automated Test Coverage:** Expanded unit and integration test suite to 107 passing tests covering all 62 tools.
+
+---
+
 ## [0.2.0] - 2026-10-20
 
 ### 🚀 Major Architectural Enhancements & Intelligence Upgrade

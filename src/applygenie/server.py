@@ -1,24 +1,35 @@
 """ApplyGenie MCP Server — Your magical AI assistant that grants your job wishes.
 
 This is the main entry point for the ApplyGenie MCP server.
-It registers tools across all 5 operational pillars:
+It registers tools across all core operational pillars:
 1. Desktop Control (Screenshots, Mouse, Keyboard, Window Management)
-2. User Profile & Resume Management (CRUD, Parsing, Custom Answers)
-3. Browser Automation & Form Filling (Playwright stealth, form detection, autofill, file upload)
-4. Job Application Tracker (SQLite database, status tracking, search, analytics)
-5. Mock Interview Preparation (Coding hint ladders, STAR behavioral coaching, system design)
+2. User Profile & Resume Management (CRUD, Parsing, Skill Ontology, Job Matching, Pitches)
+3. Deep Job Scraping Engine (Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, Generic ATS)
+4. Browser Automation & Form Filling (Playwright stealth, form detection, autofill, file upload, wizards)
+5. Job Application Tracker & Analytics (SQLite database, FTS5 search, timeline history, interview notes, export/import)
+6. Mock Interview Preparation (Coding hint ladders, STAR behavioral coaching, system design)
 """
+
+from __future__ import annotations
 
 import asyncio
 import base64
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
 from fastmcp.utilities.types import Image as MCPImage
 
-from applygenie.config import APP_NAME, APP_VERSION, ensure_data_dirs
+from applygenie.config import (
+    APP_NAME,
+    APP_VERSION,
+    DATA_DIR,
+    EXPORTS_DIR,
+    SCRAPES_DIR,
+    ensure_data_dirs,
+)
 from applygenie.core.keyboard import press_key, type_text
 from applygenie.core.mouse import click, double_click, drag, get_position, move, right_click, scroll
 from applygenie.core.safety import ActionType, safety
@@ -32,41 +43,77 @@ from applygenie.core.window import (
     minimize_window,
 )
 
-# Profile Management
+# Profile Management & Resume Parsing
 from applygenie.profile.manager import (
-    load_profile,
-    save_profile,
-    create_profile,
-    update_profile_field,
-    add_experience,
     add_education,
+    add_experience,
     add_project,
     add_skill,
-    save_custom_answer,
+    create_profile,
+    get_profile_chronology,
+    get_profile_skills_categorized,
     get_profile_summary,
+    import_profile_from_resume,
+    load_profile,
+    save_custom_answer,
+    save_profile,
+    update_profile_field,
+    update_skills,
 )
 from applygenie.profile.schema import Education, Experience, Location, Project, UserProfile
-from applygenie.profile.resume_parser import extract_resume_text
+from applygenie.profile.resume_parser import (
+    extract_resume_text,
+    parse_resume_file as parser_parse_resume_file,
+    parse_resume_text,
+)
+from applygenie.profile.matcher import (
+    generate_cover_letter,
+    generate_tailored_pitch as matcher_generate_pitch,
+    match_resume_to_job as matcher_match_resume,
+)
 
-# Application Tracker
+# Deep Job Scraping Engine
+from applygenie.scraper.engine import (
+    batch_scrape_jobs as scraper_batch_scrape,
+    extract_job_details as scraper_extract_details,
+    get_default_engine as scraper_get_default_engine,
+    scrape_job_posting as scraper_scrape_job,
+)
+from applygenie.scraper.exporter import (
+    export_to_csv as scraper_export_csv,
+    export_to_json as scraper_export_json,
+    export_to_markdown as scraper_export_markdown,
+    save_to_file as scraper_save_file,
+)
+from applygenie.scraper.models import JobPosting, ScrapeBatchResult
+
+# Application Tracker & Analytics
 from applygenie.tracker.models import (
-    log_application as db_log_application,
-    update_application_status as db_update_status,
-    get_application as db_get_application,
-    list_applications as db_list_applications,
-    search_applications as db_search_applications,
+    add_interview_note as db_add_interview_note,
     delete_application as db_delete_application,
+    export_applications as db_export_applications,
+    get_application as db_get_application,
+    get_application_timeline as db_get_timeline,
+    get_interview_notes as db_get_interview_notes,
+    import_applications as db_import_applications,
+    list_applications as db_list_applications,
+    log_application as db_log_application,
+    log_application_stage as db_log_stage,
+    search_applications as db_search_applications,
+    update_application_status as db_update_status,
 )
 from applygenie.tracker.analytics import (
     get_application_stats,
+    get_full_analytics_dashboard,
+    get_response_time_metrics,
     get_weekly_application_velocity as db_get_weekly_velocity,
 )
 
 # Mock Interview Engine
 from applygenie.interview.engine import session_engine
 from applygenie.interview.feedback import (
-    format_coding_rubric,
     format_behavioral_rubric,
+    format_coding_rubric,
     format_system_design_rubric,
 )
 
@@ -98,14 +145,15 @@ mcp = FastMCP(
     version=APP_VERSION,
     instructions=(
         "ApplyGenie 🧞‍♂️ — Your magical AI assistant that grants your job wishes. "
-        "Desktop automation, job application form filling, application tracking, "
+        "Desktop automation, deep job scraping across major ATS portals, "
+        "automated form detection and filling, resume-to-job matching, application tracking with timelines, "
         "and company-specific mock interview preparation."
     ),
 )
 
 
 # ═══════════════════════════════════════════════════════════
-# Phase 1 Tools: Desktop Control
+# 1. Desktop Control Tools
 # ═══════════════════════════════════════════════════════════
 
 
@@ -256,7 +304,7 @@ def get_action_history(last_n: int = 20) -> list[dict[str, Any]]:
 
 
 # ═══════════════════════════════════════════════════════════
-# Phase 2 Tools: Profile & Resume Management
+# 2. Profile & Resume Management Tools
 # ═══════════════════════════════════════════════════════════
 
 
@@ -392,9 +440,291 @@ def save_portal_custom_answer(question_pattern: str, answer_text: str) -> dict[s
 
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
 def parse_resume_file(filepath: str) -> dict[str, Any]:
-    """Extract raw text from a PDF or DOCX resume file."""
-    text = extract_resume_text(filepath)
-    return {"status": "extracted", "char_count": len(text), "preview": text[:500]}
+    """Extract and semantically parse text, skills ontology, experience chronology, and metrics from a resume file (PDF, DOCX, TXT).
+
+    Args:
+        filepath: Absolute or relative path to the resume file on disk
+    """
+    path = Path(filepath)
+    if not path.exists():
+        return {"status": "error", "message": f"Resume file not found at {filepath}"}
+
+    try:
+        parsed = parser_parse_resume_file(path)
+        return {
+            "status": "success",
+            "full_name": parsed.full_name,
+            "email": parsed.email,
+            "phone": parsed.phone,
+            "skills_count": len(parsed.skills),
+            "skills": parsed.skills,
+            "categorized_skills": parsed.categorized_skills,
+            "experiences_count": len(parsed.experiences),
+            "projects_count": len(parsed.projects),
+            "trajectory": parsed.trajectory.model_dump() if parsed.trajectory else None,
+            "extracted_metrics": parsed.extracted_metrics,
+            "summary": parsed.summary,
+        }
+    except Exception as exc:
+        logger.warning(f"Semantic parsing fallback for {filepath}: {exc}")
+        raw_text = extract_resume_text(path)
+        return {
+            "status": "extracted_raw",
+            "char_count": len(raw_text),
+            "preview": raw_text[:500],
+            "message": str(exc),
+        }
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def import_resume_to_profile(filepath_or_text: str, overwrite: bool = False) -> dict[str, Any]:
+    """Parse a resume file or pasted resume text and automatically populate or merge the candidate profile.
+
+    Args:
+        filepath_or_text: File path to resume (PDF/DOCX/TXT) or raw resume text content
+        overwrite: If True, completely replaces existing profile; if False, merges missing skills, experiences, and projects
+    """
+    try:
+        prof = import_profile_from_resume(filepath_or_text, overwrite=overwrite)
+        return {
+            "status": "success",
+            "name": prof.full_name,
+            "skills_count": len(prof.skills),
+            "experiences_count": len(prof.experiences),
+            "projects_count": len(prof.projects),
+            "profile": prof.model_dump(),
+        }
+    except Exception as exc:
+        logger.error(f"Failed to import profile from resume: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def match_resume_to_job(
+    job_description: str,
+    resume_path_or_text: str | None = None,
+) -> dict[str, Any]:
+    """Compare candidate credentials against a job description to calculate match score, skill overlap %, and missing keywords.
+
+    Performs semantic matching across technical skills, years of experience, education criteria,
+    and role title alignment. Highlights strengths, critical gaps, and recommendations for passing ATS filters.
+
+    Args:
+        job_description: Plain text job description, job requirements JSON, or scraped job text
+        resume_path_or_text: Optional custom resume file path or text. If omitted, uses the saved user profile.
+    """
+    profile = None
+    if resume_path_or_text:
+        path = Path(resume_path_or_text)
+        if path.exists() and path.is_file():
+            profile = parser_parse_resume_file(path)
+        else:
+            profile = parse_resume_text(resume_path_or_text)
+    else:
+        profile = load_profile()
+
+    if not profile:
+        return {
+            "status": "error",
+            "message": "No candidate profile found. Please run setup_user_profile, import_resume_to_profile, or provide resume_path_or_text.",
+        }
+
+    try:
+        # Check if job_description is JSON
+        job_input: Any = job_description
+        if job_description.strip().startswith("{") and job_description.strip().endswith("}"):
+            try:
+                job_input = json.loads(job_description)
+            except json.JSONDecodeError:
+                pass
+
+        result = matcher_match_resume(profile, job_input)
+        return {
+            "status": "success",
+            "match": result.model_dump(),
+        }
+    except Exception as exc:
+        logger.error(f"Error matching resume to job: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def generate_tailored_pitch(
+    job_description: str,
+    pitch_type: str = "elevator",
+    tone: str = "professional",
+    resume_path_or_text: str | None = None,
+) -> dict[str, Any]:
+    """Generate tailored elevator pitches, recruiter outreach messages, application notes, or full cover letters for a role.
+
+    Args:
+        job_description: Plain text job description or job metadata
+        pitch_type: Type of pitch: 'elevator' (default), 'recruiter_dm', 'application_note', or 'cover_letter'
+        tone: Desired tone for cover letters: 'professional', 'enthusiastic', or 'concise'
+        resume_path_or_text: Optional resume path or text (defaults to saved user profile)
+    """
+    profile = None
+    if resume_path_or_text:
+        path = Path(resume_path_or_text)
+        if path.exists() and path.is_file():
+            profile = parser_parse_resume_file(path)
+        else:
+            profile = parse_resume_text(resume_path_or_text)
+    else:
+        profile = load_profile()
+
+    if not profile:
+        return {
+            "status": "error",
+            "message": "No profile available. Please run setup_user_profile or provide resume_path_or_text.",
+        }
+
+    try:
+        job_input: Any = job_description
+        if job_description.strip().startswith("{") and job_description.strip().endswith("}"):
+            try:
+                job_input = json.loads(job_description)
+            except json.JSONDecodeError:
+                pass
+
+        p_type = pitch_type.lower().strip()
+        if p_type == "cover_letter":
+            pitch_content = generate_cover_letter(profile, job_input, tone=tone)
+        else:
+            pitch_content = matcher_generate_pitch(profile, job_input, pitch_type=p_type)
+
+        return {
+            "status": "success",
+            "pitch_type": p_type,
+            "tone": tone if p_type == "cover_letter" else None,
+            "content": pitch_content,
+        }
+    except Exception as exc:
+        logger.error(f"Error generating tailored pitch: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+# ═══════════════════════════════════════════════════════════
+# 3. Deep Job Scraping & Extraction Engine Tools
+# ═══════════════════════════════════════════════════════════
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': True})
+async def scrape_job_posting(
+    url: str,
+    export_format: str | None = None,
+) -> dict[str, Any]:
+    """Deeply scrape a single job posting by URL across Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, or generic career pages.
+
+    Extracts comprehensive structured data including title, company, location,
+    remote policy, salary range, employment type, requirements, skills, benefits,
+    and direct application URL.
+
+    Args:
+        url: Full URL of the job posting (e.g. 'https://boards.greenhouse.io/company/jobs/12345')
+        export_format: Optional output format ('json', 'markdown', 'csv', or None for raw structured dict).
+    """
+    if not url or not url.startswith("http"):
+        return {"status": "error", "message": f"Invalid URL: '{url}'. Must start with http:// or https://"}
+
+    try:
+        job = await scraper_scrape_job(url)
+        job_dict = job.model_dump(mode="json")
+
+        formatted_export = None
+        if export_format:
+            fmt = export_format.lower().strip()
+            if fmt in ("markdown", "md"):
+                formatted_export = scraper_export_markdown(job)
+            elif fmt == "json":
+                formatted_export = scraper_export_json(job)
+            elif fmt == "csv":
+                formatted_export = scraper_export_csv([job])
+
+        return {
+            "status": "success",
+            "job": job_dict,
+            "summary": job.summary(),
+            "formatted_export": formatted_export,
+        }
+    except Exception as exc:
+        logger.error(f"Error scraping job posting at {url}: {exc}")
+        return {"status": "error", "message": str(exc), "url": url}
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': True})
+async def batch_scrape_jobs(
+    urls: list[str],
+    max_concurrency: int = 5,
+    export_to_file: bool = False,
+) -> dict[str, Any]:
+    """Concurrently scrape multiple job postings with intelligent per-domain rate limiting and exponential backoff.
+
+    Args:
+        urls: List of job posting URLs to scrape
+        max_concurrency: Maximum number of concurrent network requests (default: 5, max: 10)
+        export_to_file: If True, saves scraped jobs to ~/.applygenie/exports/ directory
+    """
+    if not urls:
+        return {"status": "error", "message": "The urls list cannot be empty."}
+
+    concurrency = min(max(1, int(max_concurrency)), 10)
+    clean_urls = [u.strip() for u in urls if u and u.strip().startswith("http")]
+    if not clean_urls:
+        return {"status": "error", "message": "No valid http/https URLs provided."}
+
+    try:
+        batch_res = await scraper_batch_scrape(clean_urls, max_concurrency=concurrency)
+
+        file_saved = None
+        if export_to_file and batch_res.jobs:
+            from datetime import datetime
+            ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            out_file = EXPORTS_DIR / f"batch_jobs_{ts}.json"
+            file_saved = scraper_save_file(batch_res.jobs, out_file, format="json")
+
+        return {
+            "status": "success",
+            "total": batch_res.total,
+            "successful": batch_res.successful,
+            "failed": batch_res.failed,
+            "duration_seconds": batch_res.duration_seconds,
+            "saved_to_file": file_saved,
+            "jobs": [j.model_dump(mode="json") for j in batch_res.jobs],
+            "errors": batch_res.errors,
+        }
+    except Exception as exc:
+        logger.error(f"Error during batch scrape: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def extract_job_details(
+    html_or_text: str,
+    source_url: str = "https://example.com/job",
+) -> dict[str, Any]:
+    """Extract structured job information from raw HTML content or pasted plain text job descriptions.
+
+    Useful when job listings are loaded from internal company portals, copied from emails,
+    or fetched via headless browsers behind authenticated sessions.
+
+    Args:
+        html_or_text: Raw HTML string or plain text of the job description
+        source_url: Optional source URL reference for the posting
+    """
+    if not html_or_text or not html_or_text.strip():
+        return {"status": "error", "message": "html_or_text input cannot be empty."}
+
+    try:
+        job = scraper_extract_details(html_or_text, source_url)
+        return {
+            "status": "success",
+            "job": job.model_dump(mode="json"),
+            "summary": job.summary(),
+        }
+    except Exception as exc:
+        logger.error(f"Error extracting job details: {exc}")
+        return {"status": "error", "message": str(exc)}
 
 
 # ═══════════════════════════════════════════════════════════
@@ -419,7 +749,7 @@ async def async_wait_for_condition(check_fn, timeout: float = 10.0, interval: fl
 
 
 # ═══════════════════════════════════════════════════════════
-# Phase 3 Tools: Browser Automation & Form Filling
+# 4. Browser Automation & Form Filling Tools
 # ═══════════════════════════════════════════════════════════
 
 
@@ -463,18 +793,44 @@ def browser_get_accessibility_tree() -> Any:
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
-def browser_detect_form_fields() -> dict[str, Any]:
-    """Detect all inputs, textareas, selects, and upload fields on the current page."""
+def browser_detect_form_fields(include_wizard_state: bool = True) -> dict[str, Any]:
+    """Detect all inputs, textareas, selects, comboboxes, and upload fields on the current page, including multi-step wizard progress.
+
+    Args:
+        include_wizard_state: Whether to inspect the DOM for multi-step application wizard steps and next buttons
+    """
     engine = _get_browser_engine()
-    from applygenie.browser.form_detector import detect_form_fields, detect_submit_button, get_form_summary
+    from applygenie.browser.form_detector import (
+        detect_form_fields,
+        detect_submit_button,
+        detect_wizard_state,
+        get_form_summary,
+    )
     page = engine.get_page()
     fields = detect_form_fields(page)
     submit_btn = detect_submit_button(page)
     summary = get_form_summary(fields)
+
+    wizard_info = None
+    if include_wizard_state:
+        try:
+            ws = detect_wizard_state(page)
+            wizard_info = {
+                "current_step": ws.current_step,
+                "total_steps": ws.total_steps,
+                "step_title": ws.step_title,
+                "is_last_step": ws.is_last_step,
+                "next_button_selector": ws.next_button_selector,
+                "step_names": ws.step_names,
+            }
+        except Exception as e:
+            logger.debug(f"Wizard detection notice: {e}")
+
     return {
         "fields_count": len(fields),
         "submit_button_detected": submit_btn,
         "summary": summary,
+        "wizard_state": wizard_info,
         "fields": [
             {
                 "selector": f.selector,
@@ -483,6 +839,8 @@ def browser_detect_form_fields() -> dict[str, Any]:
                 "required": f.required,
                 "options": f.options,
                 "placeholder": f.placeholder,
+                "is_combobox": getattr(f, "is_combobox", False),
+                "frame_name": f.frame_name,
             }
             for f in fields
         ],
@@ -491,7 +849,11 @@ def browser_detect_form_fields() -> dict[str, Any]:
 
 @mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
 def browser_fill_detected_form(kinetic: bool = False) -> dict[str, Any]:
-    """Intelligently map profile data and fill all detected form fields on the current page with optional kinetic biometrics."""
+    """Intelligently map candidate profile data and fill all detected form fields on the current page with validation error recovery.
+
+    Args:
+        kinetic: If True, uses human-like biometric typing jitter and micro-delays for bot detection mitigation
+    """
     profile = load_profile()
     if not profile:
         return {"error": "No user profile found. Please run setup_user_profile first."}
@@ -511,12 +873,40 @@ def browser_fill_detected_form(kinetic: bool = False) -> dict[str, Any]:
         "filled_report": report,
         "total_fields": len(fields),
         "filled_count": sum(1 for r in results if r.filled),
+        "recovered_count": sum(1 for r in results if getattr(r, "recovered", False)),
+    }
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
+def browser_advance_wizard_step(timeout: float = 5.0) -> dict[str, Any]:
+    """Click the Next/Continue button in a multi-step job application wizard and advance to the next step.
+
+    Args:
+        timeout: Seconds to wait for step transition (default: 5.0)
+    """
+    engine = _get_browser_engine()
+    from applygenie.browser.form_detector import advance_wizard_step, detect_wizard_state
+    page = engine.get_page()
+    prev_state = detect_wizard_state(page)
+    success = advance_wizard_step(page, timeout=timeout)
+    new_state = detect_wizard_state(page)
+
+    return {
+        "advanced": success,
+        "previous_step": prev_state.current_step,
+        "current_step": new_state.current_step,
+        "total_steps": new_state.total_steps,
+        "is_last_step": new_state.is_last_step,
     }
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
 def browser_upload_resume(filepath: str | None = None) -> str:
-    """Upload resume to the detected resume/CV file input field."""
+    """Upload resume to detected resume/CV file input field or drag-and-drop dropzone.
+
+    Args:
+        filepath: Optional custom resume path (defaults to default_resume_path in saved user profile)
+    """
     engine = _get_browser_engine()
     profile = load_profile()
     target_path = filepath or (profile.default_resume_path if profile else None)
@@ -536,6 +926,35 @@ def browser_upload_resume(filepath: str | None = None) -> str:
         target_path,
     )
     safety.log_action(ActionType.FILE_UPLOAD, {"file": target_path}, res, success="Successfully" in res)
+    return res
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': True})
+def browser_upload_cover_letter(filepath: str | None = None) -> str:
+    """Upload cover letter document to detected cover letter file input field or dropzone.
+
+    Args:
+        filepath: Optional custom cover letter file path (defaults to default_cover_letter_path in profile)
+    """
+    engine = _get_browser_engine()
+    profile = load_profile()
+    target_path = filepath or (getattr(profile, "default_cover_letter_path", None) if profile else None)
+
+    if not target_path:
+        return "Error: No cover letter filepath specified and no default set in profile."
+
+    from applygenie.browser.file_uploader import upload_cover_letter
+    from applygenie.browser.form_detector import detect_form_fields
+
+    page = engine.get_page()
+    fields = detect_form_fields(page)
+    res = upload_cover_letter(
+        page,
+        fields,
+        profile or UserProfile(first_name="", last_name="", email="", phone="", location=Location(city="", country="")),
+        target_path,
+    )
+    safety.log_action(ActionType.FILE_UPLOAD, {"file": target_path, "type": "cover_letter"}, res, success="Successfully" in res)
     return res
 
 
@@ -584,7 +1003,7 @@ def browser_close() -> str:
 
 
 # ═══════════════════════════════════════════════════════════
-# Phase 4 Tools: Job Application Tracker & Analytics
+# 5. Job Application Tracker & Analytics Tools
 # ═══════════════════════════════════════════════════════════
 
 
@@ -627,6 +1046,87 @@ def update_application_progress(
     return db_update_status(application_id, status, notes)
 
 
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': False})
+def log_application_stage(
+    application_id: int,
+    stage: str,
+    notes: str | None = None,
+    changed_by: str = "user",
+) -> dict[str, Any]:
+    """Record an application stage transition in its historical timeline.
+
+    Args:
+        application_id: Database ID of the application
+        stage: New stage (e.g. 'applied', 'screening', 'technical', 'onsite', 'offer', 'rejected')
+        notes: Optional context or interviewer feedback for this stage transition
+        changed_by: Origin of the update ('user', 'system', 'recruiter')
+    """
+    try:
+        timeline_id = db_log_stage(application_id, stage, notes=notes, changed_by=changed_by)
+        return {
+            "status": "logged",
+            "timeline_id": timeline_id,
+            "application_id": application_id,
+            "stage": stage,
+            "notes": notes,
+        }
+    except Exception as exc:
+        logger.error(f"Error logging stage transition for application #{application_id}: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def get_application_timeline(application_id: int) -> list[dict[str, Any]]:
+    """Retrieve the complete chronological history of stage changes and notes for a specific job application.
+
+    Args:
+        application_id: Database ID of the application
+    """
+    return db_get_timeline(application_id)
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': False})
+def add_interview_round_notes(
+    application_id: int,
+    round_name: str,
+    notes: str,
+    interviewer_name: str | None = None,
+    feedback_rating: int | None = None,
+    questions_asked: str | None = None,
+    follow_up_tasks: str | None = None,
+) -> dict[str, Any]:
+    """Record detailed notes, candidate rating, questions asked, and follow-up items for an interview round.
+
+    Args:
+        application_id: Database ID of the application
+        round_name: Name of the round (e.g. 'Technical Screening', 'System Design Round', 'Bar Raiser')
+        notes: Detailed debrief notes and impressions
+        interviewer_name: Name of the interviewer(s)
+        feedback_rating: Self-assessed rating from 1 (poor) to 5 (excellent)
+        questions_asked: Specific technical or behavioral questions encountered
+        follow_up_tasks: Next steps (e.g. 'Send thank-you email', 'Review Kafka partitioning')
+    """
+    try:
+        note_id = db_add_interview_note(
+            app_id=application_id,
+            round_name=round_name,
+            notes=notes,
+            interviewer_name=interviewer_name,
+            feedback_rating=feedback_rating,
+            questions_asked=questions_asked,
+            follow_up_tasks=follow_up_tasks,
+        )
+        return {
+            "status": "created",
+            "note_id": note_id,
+            "application_id": application_id,
+            "round_name": round_name,
+        }
+    except Exception as exc:
+        logger.error(f"Error adding interview note: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
 def get_tracked_applications(
     status: str | None = None,
@@ -639,8 +1139,74 @@ def get_tracked_applications(
 
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
 def search_tracked_applications(query: str) -> list[dict[str, Any]]:
-    """Search tracked applications by keyword across company, role, and notes."""
+    """Search tracked applications by keyword across company, role, notes, and requirements."""
     return db_search_applications(query)
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def export_applications(
+    format: str = "json",
+    filepath: str | None = None,
+    status: str | None = None,
+    company: str | None = None,
+    include_timeline: bool = True,
+) -> dict[str, Any]:
+    """Export tracked job applications with optional status/company filters to JSON or CSV file or string.
+
+    Args:
+        format: Export format: 'json' (default) or 'csv'
+        filepath: Optional destination filepath. If omitted, writes to ~/.applygenie/exports/
+        status: Filter applications by status ('applied', 'interview', 'offer', etc.)
+        company: Filter applications by company name
+        include_timeline: Include chronological timeline history (supported in JSON export)
+    """
+    try:
+        from datetime import datetime
+        target_path = filepath
+        if not target_path:
+            ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            target_path = str(EXPORTS_DIR / f"applications_{ts}.{format.lower()}")
+
+        out = db_export_applications(
+            filepath=target_path,
+            format=format,
+            include_timeline=include_timeline,
+        )
+
+        return {
+            "status": "success",
+            "format": format.lower(),
+            "filepath": target_path,
+            "export_summary": f"Applications exported successfully to {target_path}",
+        }
+    except Exception as exc:
+        logger.error(f"Error exporting applications: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'destructiveHint': False, 'idempotentHint': False, 'openWorldHint': False})
+def import_applications_data(
+    filepath_or_data: str,
+    format: str = "json",
+    merge_strategy: str = "skip_existing",
+) -> dict[str, Any]:
+    """Import applications from a JSON or CSV file (or string) into the tracker database.
+
+    Args:
+        filepath_or_data: Path to JSON/CSV file or raw string data
+        format: 'json' (default) or 'csv'
+        merge_strategy: 'skip_existing' (default) or 'allow_duplicates'
+    """
+    try:
+        res = db_import_applications(
+            filepath_or_data=filepath_or_data,
+            format=format,
+            merge_strategy=merge_strategy,
+        )
+        return res
+    except Exception as exc:
+        logger.error(f"Error importing applications: {exc}")
+        return {"status": "error", "message": str(exc)}
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
@@ -661,9 +1227,14 @@ def get_weekly_application_velocity() -> list[dict[str, Any]]:
     return db_get_weekly_velocity()
 
 
+@mcp.tool(annotations={'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False})
+def get_response_time_analytics() -> dict[str, Any]:
+    """Analyze employer response times, time-to-interview/offer durations, and detect stagnant applications needing follow-up."""
+    return get_response_time_metrics()
+
 
 # ═══════════════════════════════════════════════════════════
-# Phase 5 Tools: Mock Interview Engine
+# 6. Mock Interview Engine Tools
 # ═══════════════════════════════════════════════════════════
 
 

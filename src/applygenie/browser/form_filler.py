@@ -22,6 +22,9 @@ class FillResult:
     filled: bool
     source: str  # "profile", "custom_answer", "user_input_needed", "skipped"
     message: str
+    validation_error: str | None = None
+    recovered: bool = False
+    retries: int = 0
 
 COMMON_FIELD_MAP = {
     "first name": "first_name",
@@ -310,6 +313,129 @@ def match_field_to_profile(field: FormField, profile: UserProfile) -> tuple[str 
             
     return None, "unknown"
 
+def dispatch_form_events(target: Any, selector: str, value: Any = None) -> None:
+    """Dispatch synthetic input, change, and blur events with prototype setter bypass.
+    
+    Ensures reactive SPAs (React, Angular, Vue, Svelte) properly synchronize their internal
+    component state and clear previous validation errors.
+    """
+    if not hasattr(target, "evaluate") or not callable(target.evaluate):
+        return
+    ev_script = """
+    ([sel, val]) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        if (val !== undefined && val !== null) {
+            const proto = Object.getPrototypeOf(el);
+            const desc = Object.getOwnPropertyDescriptor(proto, 'value') ||
+                         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value') ||
+                         Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value') ||
+                         Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value');
+            if (desc && desc.set) {
+                desc.set.call(el, val);
+            } else {
+                el.value = val;
+            }
+        }
+        el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        el.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+    }
+    """
+    try:
+        target.evaluate(ev_script, [selector, value])
+    except Exception as e:
+        logger.debug(f"dispatch_form_events notice for {selector}: {e}")
+
+
+def detect_field_validation_error(target: Any, selector: str) -> str | None:
+    """Inspect field and adjacent DOM for active HTML5 or framework validation errors."""
+    if not hasattr(target, "evaluate") or not callable(target.evaluate):
+        return None
+    val_script = """
+    (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        if (el.getAttribute('aria-invalid') === 'true') {
+            const errId = el.getAttribute('aria-errormessage') || el.getAttribute('aria-describedby');
+            if (errId) {
+                const errEl = document.getElementById(errId);
+                if (errEl && errEl.innerText) return errEl.innerText.trim();
+            }
+            return 'Field marked invalid via aria-invalid';
+        }
+        if (el.validity && !el.validity.valid) {
+            return el.validationMessage || 'HTML5 validation failed';
+        }
+        const container = el.closest('.form-group, .field, [class*="field"], [class*="form-item"]') || el.parentElement;
+        if (container) {
+            const errEl = container.querySelector('.error, .invalid-feedback, [role="alert"], [class*="error-message"], [class*="errorMessage"], [class*="errorText"]');
+            if (errEl && errEl.innerText && errEl.innerText.trim()) {
+                const style = window.getComputedStyle ? window.getComputedStyle(errEl) : null;
+                if (!style || (style.display !== 'none' && style.visibility !== 'hidden')) {
+                    return errEl.innerText.trim();
+                }
+            }
+        }
+        return null;
+    }
+    """
+    try:
+        res = target.evaluate(val_script, selector)
+        if isinstance(res, str) and res.strip():
+            return res.strip()
+        return None
+    except Exception:
+        return None
+
+
+def get_recovery_values(field: FormField, current_val: str) -> list[str]:
+    """Generate alternative standard representations for a value to recover from validation errors."""
+    candidates: list[str] = []
+    norm_label = (field.label or field.name or "").lower()
+    
+    # Phone number recovery
+    if any(k in norm_label for k in ("phone", "mobile", "tel")):
+        digits = re.sub(r"\D", "", current_val)
+        if len(digits) == 10:
+            candidates.append(f"({digits[:3]}) {digits[3:6]}-{digits[6:]}")
+            candidates.append(f"{digits[:3]}-{digits[3:6]}-{digits[6:]}")
+            candidates.append(f"+1{digits}")
+            candidates.append(f"+1 {digits[:3]}-{digits[3:6]}-{digits[6:]}")
+            candidates.append(digits)
+        elif len(digits) == 11 and digits.startswith("1"):
+            d = digits[1:]
+            candidates.append(f"({d[:3]}) {d[3:6]}-{d[6:]}")
+            candidates.append(f"{d[:3]}-{d[3:6]}-{d[6:]}")
+            candidates.append(d)
+
+    # Date recovery
+    elif any(k in norm_label for k in ("date", "graduation", "start", "end", "dob")):
+        ymd = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$", current_val)
+        if ymd:
+            y, m, d = ymd.groups()
+            candidates.append(f"{int(m):02d}/{int(d):02d}/{y}")
+            candidates.append(f"{int(d):02d}/{int(m):02d}/{y}")
+            candidates.append(f"{y}")
+        mdy = re.match(r"^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$", current_val)
+        if mdy:
+            m, d, y = mdy.groups()
+            candidates.append(f"{y}-{int(m):02d}-{int(d):02d}")
+
+    # Salary / Compensation / GPA (strip currency symbols, words, and commas)
+    elif any(k in norm_label for k in ("salary", "ctc", "compensation", "expected", "gpa")):
+        cleaned = re.sub(r"[^\d.]", "", current_val)
+        if cleaned and cleaned != current_val:
+            candidates.append(cleaned)
+            
+    # URL (ensure protocol)
+    elif any(k in norm_label for k in ("linkedin", "github", "portfolio", "website", "url")):
+        if not current_val.startswith("http://") and not current_val.startswith("https://"):
+            candidates.append(f"https://{current_val}")
+
+    return [c for c in candidates if c != current_val]
+
+
 def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, kinetic: bool = False) -> list[FillResult]:
     results = []
     
@@ -331,20 +457,84 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                 target = page.frames[field.frame_index]
 
         try:
+            val_err: str | None = None
+            recovered = False
+            retries = 0
+
             if field.field_type in ("text", "email", "tel", "url", "password", "number", "date"):
                 if kinetic:
                     from applygenie.browser.anti_detection import human_type
                     human_type(target, field.selector, value)
                 else:
                     target.fill(field.selector, value)
+                
+                # Synthetic event synchronization for reactive frameworks
+                dispatch_form_events(target, field.selector, value)
+                
+                # Check for immediate inline validation errors & attempt auto-recovery
+                val_err = detect_field_validation_error(target, field.selector)
+                if val_err:
+                    for alt_val in get_recovery_values(field, value):
+                        retries += 1
+                        try:
+                            if kinetic:
+                                from applygenie.browser.anti_detection import human_type
+                                human_type(target, field.selector, alt_val, clear_first=True)
+                            else:
+                                target.fill(field.selector, alt_val)
+                            dispatch_form_events(target, field.selector, alt_val)
+                            if not detect_field_validation_error(target, field.selector):
+                                value = alt_val
+                                recovered = True
+                                val_err = None
+                                break
+                        except Exception:
+                            continue
+
             elif field.field_type == "textarea":
                 if kinetic:
                     from applygenie.browser.anti_detection import human_type
                     human_type(target, field.selector, value)
                 else:
                     target.fill(field.selector, value)
+                dispatch_form_events(target, field.selector, value)
+
+            elif (field.field_type in ("combobox", "custom_select") or getattr(field, "is_combobox", False)):
+                # Dynamic combobox / React-Select / custom dropdown handling
+                try:
+                    if hasattr(target, "click"):
+                        target.click(field.selector)
+                    from applygenie.browser.anti_detection import human_delay
+                    human_delay(0.15, 0.3)
+                    
+                    if hasattr(target, "type"):
+                        target.type(field.selector, value, delay=40)
+                    elif hasattr(target, "keyboard"):
+                        target.keyboard.type(value)
+                    human_delay(0.15, 0.3)
+                    
+                    opt_sel = f"[role='option']:has-text('{value}'), .select__option:has-text('{value}'), li:has-text('{value}')"
+                    clicked = False
+                    if hasattr(target, "locator"):
+                        loc = target.locator(opt_sel)
+                        cnt = loc.count() if hasattr(loc, "count") else 0
+                        if (isinstance(cnt, (int, float)) and cnt > 0) or (not isinstance(cnt, (int, float)) and cnt):
+                            if hasattr(loc, "first") and hasattr(loc.first, "click"):
+                                loc.first.click()
+                                clicked = True
+                    if not clicked and hasattr(target, "keyboard"):
+                        target.keyboard.press("ArrowDown")
+                        human_delay(0.1, 0.15)
+                        target.keyboard.press("Enter")
+                    results.append(FillResult(field, value, True, source, f"Selected combobox option for '{value}'"))
+                    continue
+                except Exception as cb_err:
+                    logger.warning(f"Combobox fill error on {field.label}: {cb_err}")
+                    results.append(FillResult(field, value, False, source, f"Combobox error: {cb_err}"))
+                    continue
+
             elif field.field_type == "select" and field.options:
-                # Basic matching for select options
+                # Matching for native select options
                 matched = False
                 for opt in field.options:
                     if value.lower() in opt.lower() or opt.lower() in value.lower():
@@ -354,6 +544,8 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                 if not matched:
                     results.append(FillResult(field, value, False, "user_input_needed", "Select option not found"))
                     continue
+                dispatch_form_events(target, field.selector, value)
+
             elif field.field_type == "checkbox":
                 val_norm = str(value).strip().lower()
                 is_true = val_norm in ("true", "yes", "1", "on")
@@ -370,6 +562,8 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                             target.click(field.selector)
                     except Exception:
                         target.click(field.selector)
+                dispatch_form_events(target, field.selector)
+
             elif field.field_type == "radio":
                 opt_label = (field.label or "").strip()
                 opt_val = (field.current_value or "").strip()
@@ -425,9 +619,19 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                     continue
                 
             from applygenie.browser.anti_detection import human_delay
-            human_delay(0.2, 0.5)
+            human_delay(0.15, 0.35)
             
-            results.append(FillResult(field, value, True, source, "Filled successfully"))
+            msg = "Filled successfully" if not recovered else f"Filled successfully (recovered from validation error after {retries} format adjustment(s))"
+            results.append(FillResult(
+                field=field,
+                value_used=value,
+                filled=True,
+                source=source,
+                message=msg,
+                validation_error=val_err,
+                recovered=recovered,
+                retries=retries,
+            ))
         except Exception as e:
             logger.error(f"Error filling {field.label}: {e}")
             results.append(FillResult(field, value, False, source, f"Error: {e}"))

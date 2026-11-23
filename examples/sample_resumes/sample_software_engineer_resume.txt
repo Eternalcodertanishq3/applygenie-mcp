@@ -1,0 +1,37 @@
+Alex Mercer
+Seattle, WA | alex.mercer@example.com | (206) 555-0149
+LinkedIn: linkedin.com/in/alex-mercer-dev | GitHub: github.com/alex-mercer
+
+SUMMARY
+Senior Software Engineer with 6+ years of experience architecting distributed backend services, high-throughput microservices, and cloud-native infrastructure. Proven track record optimizing database performance, reducing API latencies by 45%, and leading engineering migrations to Kubernetes and event-driven architectures.
+
+TECHNICAL SKILLS
+Languages: Python, Go, TypeScript, SQL, Rust, Bash
+Frameworks: FastAPI, Django, React, Next.js, Node.js, gRPC
+Databases & Storage: PostgreSQL, Redis, Kafka, MongoDB, DynamoDB
+Cloud & DevOps: AWS (EC2, S3, RDS, Lambda, ECS), Docker, Kubernetes, Terraform, CI/CD (GitHub Actions)
+Methodologies & Concepts: Distributed Systems, REST APIs, Microservices, Event-Driven Architecture, Agile
+
+PROFESSIONAL EXPERIENCE
+Senior Backend Engineer | CloudScale Networks | Seattle, WA
+March 2022 - Present
+- Architected and deployed an event-driven payment processing pipeline using Go, Kafka, and PostgreSQL, scaling to over 25,000 requests/sec with 99.99% uptime.
+- Reduced p99 API latencies by 45% by introducing distributed Redis caching and query plan indexing across PostgreSQL clusters.
+- Spearheaded company-wide containerization migration to Amazon EKS / Kubernetes using Terraform, reducing cloud hosting infrastructure costs by 30%.
+- Mentored a cohort of 5 junior and mid-level engineers, instituting rigorous code review rubrics and automated integration testing.
+
+Software Engineer | FinTech Ledger Systems | San Francisco, CA
+June 2019 - February 2022
+- Developed high-security ledger accounting APIs in Python and FastAPI, handling over $15M in daily transaction volume.
+- Engineered automated data reconciliation pipelines utilizing Celery and Redis, reducing ledger reconciliation discrepancy resolution times from 4 hours to under 5 minutes.
+- Implemented OAuth2 / JWT authentication layers and rate-limiting middleware adhering to PCI-DSS compliance standards.
+
+EDUCATION
+University of Washington | Seattle, WA
+Bachelor of Science in Computer Science | Graduated: 2019
+GPA: 3.8 / 4.0
+
+PROJECTS
+DistriCache (High-Performance In-Memory Key-Value Store)
+- Built a distributed in-memory cache in Go utilizing the Raft consensus algorithm, supporting leader election, log replication, and consistent hashing.
+- GitHub: https://github.com/alex-mercer/districache

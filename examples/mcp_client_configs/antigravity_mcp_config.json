@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "applygenie": {
+      "command": "python",
+      "args": ["-m", "applygenie.server"]
+    }
+  }
+}

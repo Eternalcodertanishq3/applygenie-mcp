@@ -1,18 +1,22 @@
 """User profile data models for ApplyGenie.
 
-Pydantic v2 models representing all data needed to fill any job application form.
+Pydantic v2 models representing all data needed to fill any job application form,
+parse resumes, and analyze career trajectories.
 """
 
 from datetime import date, datetime
 from pydantic import BaseModel, Field
 from enum import Enum
 import re
+from typing import Any
+
 
 class WorkAuthorization(str, Enum):
     CITIZEN = "CITIZEN"
     PERMANENT_RESIDENT = "PERMANENT_RESIDENT"
     VISA_REQUIRED = "VISA_REQUIRED"
     OTHER = "OTHER"
+
 
 class Proficiency(str, Enum):
     BEGINNER = "BEGINNER"
@@ -21,17 +25,31 @@ class Proficiency(str, Enum):
     EXPERT = "EXPERT"
     NATIVE = "NATIVE"
 
+
+class SkillCategory(str, Enum):
+    LANGUAGES = "languages"
+    FRAMEWORKS = "frameworks"
+    DATABASES = "databases"
+    CLOUD_DEVOPS = "cloud_devops"
+    AI_ML = "ai_ml"
+    TESTING_TOOLS = "testing_tools"
+    METHODOLOGIES = "methodologies"
+    OTHER = "other"
+
+
 class Location(BaseModel):
     city: str
     state: str | None = None
     country: str
     pin_code: str | None = None
 
+
 class SalaryRange(BaseModel):
     min_amount: int
     max_amount: int
     currency: str = "INR"
     period: str = "yearly"
+
 
 class Education(BaseModel):
     degree: str
@@ -41,6 +59,7 @@ class Education(BaseModel):
     gpa: float | None = None
     gpa_scale: float = 10.0
 
+
 class Experience(BaseModel):
     title: str
     company: str
@@ -49,16 +68,21 @@ class Experience(BaseModel):
     end_date: str | None = None
     description: str
     skills_used: list[str] = Field(default_factory=list)
+    highlights: list[str] = Field(default_factory=list)
     is_internship: bool = False
+
 
 class Project(BaseModel):
     name: str
     description: str
     tech_stack: list[str] = Field(default_factory=list)
+    highlights: list[str] = Field(default_factory=list)
+    metrics: list[str] = Field(default_factory=list)
     url: str | None = None
     github_url: str | None = None
     start_date: str | None = None
     end_date: str | None = None
+
 
 class Certification(BaseModel):
     name: str
@@ -67,15 +91,52 @@ class Certification(BaseModel):
     credential_id: str | None = None
     url: str | None = None
 
+
 class Language(BaseModel):
     language: str
     proficiency: Proficiency
+
 
 class EEOData(BaseModel):
     gender: str | None = None
     race_ethnicity: str | None = None
     veteran_status: str | None = None
     disability_status: str | None = None
+
+
+class CategorizedSkill(BaseModel):
+    name: str
+    category: SkillCategory = SkillCategory.OTHER
+    proficiency: Proficiency | None = None
+    years_of_experience: float | None = None
+    aliases: list[str] = Field(default_factory=list)
+
+
+class ParsedSection(BaseModel):
+    section_type: str
+    heading: str
+    content: str
+    line_start: int = 0
+    line_end: int = 0
+
+
+class ChronologyGap(BaseModel):
+    start_date: str
+    end_date: str
+    duration_months: int
+    previous_company: str | None = None
+    next_company: str | None = None
+
+
+class CareerTrajectory(BaseModel):
+    total_years: float = 0.0
+    total_companies: int = 0
+    current_or_latest_role: str | None = None
+    current_or_latest_company: str | None = None
+    role_progression: list[str] = Field(default_factory=list)
+    gaps: list[ChronologyGap] = Field(default_factory=list)
+    avg_tenure_months: float = 0.0
+
 
 def _parse_flexible_date(date_str: str | None) -> datetime | None:
     """Parse flexible date strings into datetime objects."""
@@ -150,7 +211,7 @@ class UserProfile(BaseModel):
 
     @property
     def full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}"
+        return f"{self.first_name} {self.last_name}".strip()
 
     @property
     def full_address(self) -> str:
@@ -247,3 +308,66 @@ class UserProfile(BaseModel):
                 return a
 
         return None
+
+
+class ParsedResume(BaseModel):
+    """Structured parsed resume data with semantic extraction and chronology."""
+
+    full_name: str = ""
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    location: Location | None = None
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    portfolio_url: str | None = None
+    website_url: str | None = None
+    summary: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    categorized_skills: dict[str, list[str]] = Field(default_factory=dict)
+    experiences: list[Experience] = Field(default_factory=list)
+    projects: list[Project] = Field(default_factory=list)
+    education: list[Education] = Field(default_factory=list)
+    certifications: list[Certification] = Field(default_factory=list)
+    languages: list[Language] = Field(default_factory=list)
+    sections: dict[str, str] = Field(default_factory=dict)
+    trajectory: CareerTrajectory | None = None
+    extracted_metrics: list[str] = Field(default_factory=list)
+
+    def to_user_profile(
+        self,
+        work_authorization: WorkAuthorization = WorkAuthorization.CITIZEN,
+        notice_period: str = "Immediate",
+        expected_salary: SalaryRange | None = None,
+    ) -> UserProfile:
+        """Convert parsed resume into an ApplyGenie UserProfile instance."""
+        f_name = self.first_name
+        l_name = self.last_name
+        if not f_name or not l_name:
+            parts = (self.full_name or "Applicant").split()
+            f_name = parts[0] if parts else "Applicant"
+            l_name = " ".join(parts[1:]) if len(parts) > 1 else ""
+
+        loc = self.location or Location(city="Remote", country="India")
+
+        return UserProfile(
+            first_name=f_name,
+            last_name=l_name,
+            email=self.email or "candidate@example.com",
+            phone=self.phone or "+1 555-0100",
+            location=loc,
+            linkedin_url=self.linkedin_url,
+            github_url=self.github_url,
+            portfolio_url=self.portfolio_url,
+            website_url=self.website_url,
+            education=self.education,
+            experiences=self.experiences,
+            projects=self.projects,
+            skills=self.skills,
+            certifications=self.certifications,
+            languages=self.languages,
+            work_authorization=work_authorization,
+            notice_period=notice_period,
+            expected_salary=expected_salary,
+        )
