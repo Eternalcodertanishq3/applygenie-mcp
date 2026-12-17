@@ -16,7 +16,7 @@
 [![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
 [![ApplyGenie — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-eternalcodertanishq3-applygenie-mcp?utm_source=badge)
 [![mcpindex](https://mcpindex.ai/api/v1/badge/io-github-eternalcodertanishq3-applygenie-mcp)](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp)
-[![Listed on MCP Market](https://mcpmarket.com/badge/server/applygenie.svg)](https://mcpmarket.com/server/applygenie?utm_source=readme&utm_medium=badge)
+[![Listed on MCP Market](https://mcpmarket.com/badge/server/applygenie.svg?style=compact&theme=dark)](https://mcpmarket.com/server/applygenie?utm_source=readme&utm_medium=badge)
 
 <!-- mcp-name: io.github.Eternalcodertanishq3/applygenie-mcp -->
 
