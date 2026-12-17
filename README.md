@@ -1,138 +1,95 @@
+<div align="center">
+
 # ApplyGenie MCP 🧞‍♂️
 
-> **Your magical AI assistant that grants your job wishes.**  
-> A production-grade [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for **autonomous deep job scraping**, **candidate profile & resume ontology mapping**, **resume-to-job matching & tailored pitch generation**, **stealth anti-detection form autofill**, **local application tracking with conversion analytics**, and **personalized Socratic AI mock interview preparation**.
+### Local-First Career Copilot & Autonomous Job Application Engine for AI Agents
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![MCP Protocol](https://img.shields.io/badge/MCP-Standard-orange.svg)](https://modelcontextprotocol.io)
-[![FastMCP v2](https://img.shields.io/badge/FastMCP-2.0+-green.svg)](https://github.com/jlowin/fastmcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![PyPI](https://img.shields.io/pypi/v/applygenie-mcp.svg)](https://pypi.org/project/applygenie-mcp/)
-[![Total Downloads](https://img.shields.io/pepy/dt/applygenie-mcp?color=blue&label=total%20downloads)](https://pepy.tech/project/applygenie-mcp)
-[![Monthly Downloads](https://img.shields.io/pypi/dm/applygenie-mcp.svg?color=blue&label=downloads%2Fmonth)](https://pypi.org/project/applygenie-mcp/)
-[![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](docs/live_testing.md)
-[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![ApplyGenie on MCPRush](https://mcprush.com/badge/applygenie-mcp/compact.svg)](https://mcprush.com/to/applygenie-mcp?ref=badge)
-[![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
-[![ApplyGenie — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-eternalcodertanishq3-applygenie-mcp?utm_source=badge)
-[![mcpindex](https://mcpindex.ai/api/v1/badge/io-github-eternalcodertanishq3-applygenie-mcp)](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp)
-[![Listed on MCP Market](https://mcpmarket.com/badge/server/applygenie.svg?style=compact&theme=dark)](https://mcpmarket.com/server/applygenie?utm_source=readme&utm_medium=badge)
+**Deep 7-ATS Scraping · Deterministic Resume Ontology · Stealth Shadow-DOM Autofill · Chrome DevTools Parity · SQLite FTS5 Funnel Analytics · Socratic Mock Interviews · 3 Interactive SEP-1865 MCP Apps**
+
+<p>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.10+-blue.svg" alt="Python 3.10+" /></a>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-orange.svg" alt="MCP Standard" /></a>
+  <a href="https://github.com/jlowin/fastmcp"><img src="https://img.shields.io/badge/FastMCP-2.0+-green.svg" alt="FastMCP v2" /></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
+  <a href="https://pypi.org/project/applygenie-mcp/"><img src="https://img.shields.io/pypi/v/applygenie-mcp.svg" alt="PyPI" /></a>
+  <a href="https://pepy.tech/project/applygenie-mcp"><img src="https://img.shields.io/pepy/dt/applygenie-mcp?color=blue&label=total%20downloads" alt="Total Downloads" /></a>
+  <a href="https://pypi.org/project/applygenie-mcp/"><img src="https://img.shields.io/pypi/dm/applygenie-mcp.svg?color=blue&label=downloads%2Fmonth" alt="Monthly Downloads" /></a>
+  <a href="docs/live_testing.md"><img src="https://img.shields.io/badge/tests-passing-brightgreen.svg" alt="Tests" /></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/code%20style-ruff-000000.svg" alt="Code style: ruff" /></a>
+</p>
+
+<p>
+  <a href="https://mcprush.com/to/applygenie-mcp?ref=badge"><img src="https://mcprush.com/badge/applygenie-mcp/compact.svg" alt="ApplyGenie on MCPRush" /></a>
+  <a href="https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme"><img src="https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v" alt="M8ven Score" /></a>
+  <a href="https://serverdex.io/server/io-github-eternalcodertanishq3-applygenie-mcp?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="ApplyGenie — listed on Serverdex" /></a>
+  <a href="https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp"><img src="https://mcpindex.ai/api/v1/badge/io-github-eternalcodertanishq3-applygenie-mcp" alt="mcpindex" /></a>
+  <a href="https://mcpmarket.com/server/applygenie?utm_source=readme&utm_medium=badge"><img src="https://mcpmarket.com/badge/server/applygenie.svg?style=compact&theme=dark" alt="Listed on MCP Market" /></a>
+</p>
+
+<p>
+  <a href="#-2-minute-quickstart">Quickstart</a> ·
+  <a href="#-why-applygenie">Why ApplyGenie</a> ·
+  <a href="#-interactive-mcp-apps-sep-1865--resources">MCP Apps (UI)</a> ·
+  <a href="#-what-you-can-ask-your-agent">Example Prompts</a> ·
+  <a href="#%EF%B8%8F-tool-catalog-82-tools">82 Tools</a> ·
+  <a href="#%EF%B8%8F-architecture">Architecture</a> ·
+  <a href="#%EF%B8%8F-safety-security--sovereignty">Security</a>
+</p>
+
+</div>
 
 <!-- mcp-name: io.github.Eternalcodertanishq3/applygenie-mcp -->
 
 ---
 
-## 🌟 What is ApplyGenie?
+**ApplyGenie MCP** turns **Claude Desktop, Cursor, Google Antigravity, Windsurf, and VS Code / Cline** into an end-to-end, privacy-sovereign career copilot — without uploading your resume, work-authorization details, or application history to third-party SaaS servers.
 
-ApplyGenie is the open-source, local-first bridge between job discovery, application submission, funnel management, and interview readiness. It runs locally on your computer as an MCP server, empowering AI coding agents (**Claude Desktop**, **Cursor**, **Google Antigravity**, **Windsurf**, and **VS Code / Cline**) with **82 MCP tools** (70 model-facing + 12 interactive SEP-1865 MCP App UI/app-only tools), **6 MCP resources**, and **3 guided MCP prompts** across 7 operational pillars:
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                               APPLYGENIE MCP PIPELINE                                 │
-└────────────────────────────────────────────────────────────────────────────────────────┘
-       │
-       ▼
- [1. DEEP JOB SCRAPER] ──► Extracts Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo
-       │                    Normalizes salary, location, remote policy, skills & perks (HTTP/2)
-       ▼
- [2. RESUME ONTOLOGY]  ──► PDF/DOCX/TXT parsing (pypdf / python-docx), 95 canonical skills
-       │                    (236 aliases), career trajectory, education & chronology gaps
-       ▼
- [3. JOB MATCHER]      ──► Auto-scrapes URLs via JobScraperEngine, scores 45/30/15/10 weights,
-       │                    synthesizes customized cover letters & recruiter DMs
-       ▼
- [4. STEALTH BROWSER]  ──► Playwright Chromium/Chrome stealth init-scripts, Challenge Radar,
-       │                    multi-tab, network/console/dialog tools, Shadow DOM / iframe autofill
-       ▼
- [5. APPLICATION DB]   ──► SQLite v2, FTS5 full-text search, stage timelines, interview
-       │                    notes, funnel conversion metrics, stagnant application alerts
-       ▼
- [6. MOCK INTERVIEWS]  ──► 4-rung Socratic coding ladders, behavioral STAR coaching
-       │                    ("I" vs "We" ownership ratio), 4-phase system design state machine
-       ▼
- [7. MCP APPS (UI)]    ──► Interactive SEP-1865 Form Review, Tracker Dashboard & Interview Board
-```
+Out of the box, it exposes **82 MCP tools** (`70` model-facing + `12` interactive SEP-1865 MCP App UI tools), **6 MCP resources**, and **3 guided workflow prompts** over **`stdio`**, **`streamable-http`**, or **`sse`**, with all state stored strictly on your local machine at `~/.applygenie/` (or `$APPLYGENIE_DATA_DIR`).
 
 ---
 
-## 🏛️ System Architecture
+## ✨ Why ApplyGenie?
 
-```mermaid
-graph TD
-    subgraph Client["MCP Host Clients"]
-        Claude["Claude Desktop"]
-        Cursor["Cursor IDE"]
-        Antigravity["Google Antigravity"]
-        Windsurf["Windsurf"]
-        Cline["VS Code / Cline"]
-    end
+Most MCP servers either wrap a single job board API, launch a bare browser without ATS form intelligence, or send sensitive candidate PII to cloud browsers. ApplyGenie combines the whole pipeline into one cohesive, local-first engine:
 
-    subgraph FastMCPServer["ApplyGenie FastMCP Server (src/applygenie/server.py)"]
-        Router["82-Tool / 6-Resource / 3-Prompt MCP Dispatcher & ToolError Guard"]
-        Safety["Safety Shield & Human-in-the-Loop Auditor"]
-    end
-
-    subgraph Pillars["Core Operational Pillars"]
-        P1["1. Deep Scraping Engine<br/>(Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo)"]
-        P2["2. Profile & Resume Intelligence<br/>(95-Skill / 236-Alias Ontology, Trajectory, Gaps)"]
-        P3["3. Resume-to-Job Matching<br/>(45/30/15/10 Scoring, URL Auto-Scrape, Pitches)"]
-        P4["4. Stealth Browser Automation<br/>(Init-Script Stealth, Multi-Tab, DevTools Parity, Autofill)"]
-        P5["5. Application Tracker & Analytics<br/>(SQLite v2, FTS5 Search, Funnel Velocity)"]
-        P6["6. Mock Interview Engine<br/>(Socratic Ladders, STAR Coaching, Scorecards)"]
-        P7["7. Desktop Control & Vision<br/>(Screenshots, DPI Clicks, Windows)"]
-    end
-
-    subgraph Storage["Sovereign Local Storage (~/.applygenie/)"]
-        ProfileJSON["profile.json<br/>(Atomic JSON Schema)"]
-        DB["applygenie.db<br/>(SQLite v2 + FTS5 Indexing)"]
-        Resumes["resumes/<br/>(Target PDF/DOCX Resumes)"]
-        Exports["exports/<br/>(Markdown, JSON, CSV Reports)"]
-        Logs["logs/<br/>(Safety Action Audit Trails)"]
-    end
-
-    Client <-->|JSON-RPC Stdio| FastMCPServer
-    FastMCPServer --> Router --> Safety --> Pillars
-    P1 --> Exports
-    P2 <--> ProfileJSON
-    P2 <--> Resumes
-    P3 <--> P1
-    P3 <--> P2
-    P4 <--> P2
-    P4 --> P5
-    P5 <--> DB
-    Safety --> Logs
-```
-
-For complete technical specifications, see the [System Architecture Guide](docs/architecture.md).
+| Capability | Generic Browser MCP | Cloud Autofill Agents | Standalone Job Scrapers | **ApplyGenie MCP (`v0.4.0`)** |
+| :--- | :---: | :---: | :---: | :--- |
+| **100% Local Data Sovereignty (`~/.applygenie/`, zero telemetry)** | 🟡 Partial | ❌ Cloud PII | ✅ | ✅ **Atomic JSON + SQLite v2 + FTS5** |
+| **7-ATS Structured Scraping + Salary/Remote Normalization** | ❌ | ❌ | 🟡 Basic | ✅ **Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, JSON-LD (HTTP/2)** |
+| **Open Shadow DOM (`queryDeep`), Iframes & Categorical Radios** | ❌ | 🟡 Cloud-only | ❌ | ✅ **React/Vue setter dispatch + validation retry + Dropzone `DataTransfer`** |
+| **Multi-Tab `pageId`, Network/Console Logs & Dialog Handling** | ✅ | 🟡 | ❌ | ✅ **Full DevTools-parity browser observability + `aria_snapshot()`** |
+| **Auto-Scrape Live Job URLs inside Resume Matching & Pitches** | ❌ | ❌ | ❌ | ✅ **Weighted `45/30/15/10` scoring + 4 tailored pitch formats** |
+| **Interactive Visual UI inside Chat / Side Pane** | ❌ | ❌ | ❌ | ✅ **3 Bundled SEP-1865 `ui://` MCP Apps + clean JSON fallback** |
+| **SQLite Funnel Conversion, Velocity & Socratic Interviews** | ❌ | ❌ | ❌ | ✅ **WoW velocity, stagnant `>14d` alerts, 4-rung hints, STAR ratio** |
 
 ---
 
-## 🚀 Quickstart & Installation
+## 🚀 2-Minute Quickstart
 
-### Option 1: Run directly with `uvx` (Zero manual setup, recommended)
+### 1. Run with `uvx` (Recommended — zero manual setup)
 ```bash
 uvx applygenie-mcp
 ```
 
-### Option 2: Install via `pip`
+### 2. Or install via `pip` / `uv`
 ```bash
-# Core package
+# Core MCP server (HTTP/2 scraper, resume parser, matcher, SQLite tracker, interview coach, MCP Apps)
 pip install applygenie-mcp
 
-# With full browser automation & stealth dependencies:
+# Include Playwright browser automation + stealth autofill
 pip install "applygenie-mcp[full]"
-playwright install chromium
+playwright install chromium   # Optional: ApplyGenie automatically falls back to system Chrome or Edge
 ```
 
----
+### 3. Wire into Your MCP Host
 
-## ⚙️ Configuration for MCP Clients
+<details open>
+<summary><b>Claude Desktop / Cursor / Windsurf / VS Code (Cline)</b> — standard <code>uvx</code> config</summary>
 
-### 1. Claude Desktop
-Add to your Claude configuration file:
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+- **Claude Desktop:** `%APPDATA%\Claude\claude_desktop_config.json` (Windows) · `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) · `~/.config/Claude/claude_desktop_config.json` (Linux)
+- **Cursor:** `.cursor/mcp.json` (or **Settings → Features → MCP**)
+- **Windsurf:** `~/.codeium/windsurf/mcp_config.json`
+- **VS Code / Cline:** `mcpSettings.json`
 
 ```json
 {
@@ -145,26 +102,11 @@ Add to your Claude configuration file:
 }
 ```
 
-### 2. Cursor IDE
-Navigate to **Settings > Features > MCP > Add New MCP Server**:
-- **Name:** `ApplyGenie`
-- **Type:** `command`
-- **Command:** `uvx applygenie-mcp`
+</details>
 
-Or configure `.cursor/mcp.json`:
-```json
-{
-  "mcpServers": {
-    "applygenie": {
-      "command": "uvx",
-      "args": ["applygenie-mcp"]
-    }
-  }
-}
-```
+<details>
+<summary><b>Google Antigravity</b> — workspace <code>.agents/mcp_config.json</code> or <code>~/.gemini/config/mcp_config.json</code></summary>
 
-### 3. Google Antigravity
-Add to your workspace `.agents/mcp_config.json` or `~/.gemini/config/mcp_config.json`:
 ```json
 {
   "mcpServers": {
@@ -176,198 +118,221 @@ Add to your workspace `.agents/mcp_config.json` or `~/.gemini/config/mcp_config.
 }
 ```
 
-### 4. Windsurf
-Add to `~/.codeium/windsurf/mcp_config.json`:
-```json
-{
-  "mcpServers": {
-    "applygenie": {
-      "command": "uvx",
-      "args": ["applygenie-mcp"]
-    }
-  }
-}
-```
+</details>
 
-### 5. VS Code (Cline / Roo Code)
-Add to your extension's `mcpSettings.json`:
-```json
-{
-  "mcpServers": {
-    "applygenie": {
-      "command": "uvx",
-      "args": ["applygenie-mcp"]
-    }
-  }
-}
-```
-
-*(Configuration templates are also located in [examples/mcp_client_configs/](examples/mcp_client_configs/).)*
-
----
-
-## 🛠️ Complete MCP Tool Reference (82 Tools, 6 Resources, 3 Prompts)
-
-### 1. Deep Job Scraping & ATS Extraction Tools (4 Tools)
-*Comprehensive documentation available in the [Deep Scraping Guide](docs/deep_scraping_guide.md).*
-
-| Tool | Description |
-| :--- | :--- |
-| `scrape_job_posting(url, export_format)` | Deeply scrapes structured job postings from Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, or generic pages over pooled HTTP/2. Optionally formats as Markdown/JSON/CSV. |
-| `batch_scrape_jobs(urls, max_concurrency, export_to_file)` | Concurrently scrapes multiple job postings with per-domain rate limiting, exponential backoff, and optional JSON export to `~/.applygenie/exports/`. |
-| `scrape_career_page(url, max_pages, deep_scrape, max_jobs)` | Discovers job posting links from a company career directory with pagination and optional immediate deep-scraping. |
-| `extract_job_details(html_or_text, source_url)` | Extracts structured job posting information from raw HTML or pasted job description text without network overhead. |
-
-### 2. Candidate Profile & Resume Intelligence Tools (9 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `get_user_profile()` | Retrieves the complete candidate profile from `~/.applygenie/profile.json`. |
-| `get_user_profile_summary()` | Returns concise summary of candidate credentials, skills count, and experiences. |
-| `setup_user_profile(..., confirm_overwrite=False)` | Initializes or updates candidate profile data (preserves existing history unless `confirm_overwrite=True`). |
-| `update_profile_attribute(field_name, value)` | Updates a validated top-level field (e.g. `notice_period`, `willing_to_relocate`, `linkedin_url`). |
-| `add_work_experience(...)` | Appends a structured employment or internship record to candidate profile. |
-| `add_education_entry(...)` | Appends academic degree qualification to profile. |
-| `add_project_entry(...)` | Appends a software portfolio project to profile. |
-| `save_portal_custom_answer(question_pattern, answer_text)` | Saves reusable answer for recurring open-ended portal questions (e.g. "Why should we hire you?"). |
-| `parse_resume_file(filepath)` | Extracts and parses text, skills, education, and chronology from PDF (`pypdf`), DOCX (`python-docx`), or TXT resumes. |
-
-### 3. Resume-to-Job Matching & Pitch Tools (3 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `import_resume_to_profile(filepath_or_text, overwrite)` | Parses resume file or pasted text, extracts contact info, categorized skills, education, and career history, and saves/merges to profile. |
-| `match_resume_to_job(job_description, resume_path_or_text)` | Scores resume against a plain-text JD, JSON dict, or live job URL (auto-scraped via `JobScraperEngine`) using 45/30/15/10 weights. |
-| `generate_tailored_pitch(job_description, pitch_type, tone, resume_path_or_text)` | Generates customized outreach copy (`"elevator"`, `"recruiter_dm"`, `"application_note"`, or `"cover_letter"`), auto-scraping live job URLs when passed. |
-
-### 4. Stealth Browser Automation, Multi-Tab & DevTools Observability (19 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `browser_open(url, headless)` | Launches Playwright Chromium (with automatic system Chrome/Edge fallback), init-script stealth, GPU profiles, and canvas/audio seeding. |
-| `browser_navigate(url)` | Navigates active browser tab to target URL with automated Challenge Radar monitoring. |
-| `browser_get_page_text(max_chars, file_path)` | Extracts visible text content with optional `max_chars` truncation or `file_path` disk export. |
-| `browser_get_page_screenshot(full_page, file_path)` | Captures JPEG screenshot of the browser tab with optional `file_path` disk export. |
-| `browser_get_accessibility_tree()` | Retrieves ARIA / accessibility snapshot (`aria_snapshot()` / `accessibility.snapshot()`) to inspect comboboxes, listboxes, and dialogs. |
-| `browser_detect_form_fields(include_wizard_state)` | Detects inputs, textareas, selects, comboboxes, and file uploads across main DOM, open Shadow DOM, and iframes. |
-| `browser_fill_detected_form(kinetic)` | Maps candidate profile data to detected inputs with validation recovery and launches the interactive **Pre-Submit Form Review** MCP App. |
-| `browser_advance_wizard_step(timeout)` | Clicks "Next" or "Continue" in multi-step job application wizards and waits for step transition. |
-| `browser_upload_resume(filepath)` | Uploads resume PDF/DOCX to detected file input or HTML5 drag-and-drop dropzone across all frames. |
-| `browser_upload_cover_letter(filepath)` | Uploads cover letter file to detected cover letter field. |
-| `browser_submit_form(confirm=True)` | Clicks submit button (**Requires explicit confirmation `confirm=True`**). |
-| `browser_close()` | Closes browser gracefully and releases resources. |
-| `browser_list_pages()` | Lists open browser tabs with `page_id`, `url`, `title`, and `is_selected`. |
-| `browser_new_page(url)` | Opens a new browser tab and optionally navigates to a URL. |
-| `browser_select_page(page_id)` | Switches active browser tab by `page_id`. |
-| `browser_close_page(page_id)` | Closes a browser tab by `page_id` (or active tab if omitted). |
-| `browser_list_network_requests(limit, resource_type)` | Lists captured HTTP responses and failed network requests from the browser session. |
-| `browser_list_console_messages(limit, level)` | Lists captured console logs, warnings, and errors from the active browser session. |
-| `browser_handle_dialog(action, prompt_text)` | Arms an `accept` or `dismiss` handler for alert/confirm/prompt dialogs. |
-
-### 5. Job Application Tracker & Analytics Tools (13 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `track_application(...)` | Records a newly submitted application in local SQLite database and initializes timeline tracking. |
-| `update_application_progress(application_id, status, notes)` | Updates status (`applied`, `screening`, `interview`, `technical`, `offer`, `rejected`) and logs timeline event. |
-| `log_application_stage(application_id, stage, notes)` | Records a stage milestone or interaction in application timeline. |
-| `get_application_timeline(application_id)` | Returns chronological stage transition history of an application. |
-| `add_interview_round_notes(...)` | Records notes, questions asked, ratings, and follow-up tasks for an interview round. |
-| `get_tracked_applications(status, company, limit)` | Lists logged applications with optional status or company filtering. |
-| `search_tracked_applications(query)` | Full-text search across company names, roles, notes, and descriptions using SQLite FTS5. |
-| `export_applications(format, filepath, ...)` | Exports tracked applications and timelines to JSON or CSV file. |
-| `import_applications_data(filepath_or_data, format, ...)` | Imports external applications from JSON or CSV into the tracker database. |
-| `get_application_analytics()` | Calculates funnel conversion rates (Applied -> Screening -> Interview -> Offer), total active roles, and top portals. |
-| `delete_application(application_id)` | Deletes a tracked job application record by its database ID. |
-| `get_weekly_application_velocity()` | Groups application submission counts by week for the last 12 weeks. |
-| `get_response_time_analytics()` | Calculates average/median employer response times, time to offer, and flags stagnant applications (> 14 days). |
-
-### 6. Desktop Control & Vision Tools (17 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `screenshot(monitor=0)` | Captures display screenshot encoded as JPEG image. |
-| `get_screen_size()` | Enumerates all connected monitors, resolutions, and virtual desktop bounding boxes. |
-| `mouse_click(x, y, button, clicks)` | Clicks mouse with DPI scaling correction and rate limiting. |
-| `mouse_move(x, y)` | Smoothly moves mouse cursor to target screen coordinates. |
-| `mouse_scroll(direction, amount)` | Scrolls mouse wheel up or down. |
-| `mouse_drag(start_x, start_y, end_x, end_y)` | Performs click-and-drag between coordinates with corner failsafe monitoring. |
-| `get_mouse_position()` | Returns current mouse cursor coordinates `{"x": int, "y": int}`. |
-| `type_text_input(text, interval)` | Types text with randomized inter-keystroke jitter (±30%) to simulate human typing cadence. |
-| `press_keyboard_key(keys)` | Executes hotkeys (e.g. `ctrl+a`, `tab`, `enter`). Dangerous combos (`alt+f4`) are shielded. |
-| `list_open_windows()` | Returns all visible desktop application windows with titles and geometry. |
-| `focus_app_window(title)` | Brings target window to foreground via fuzzy title match. |
-| `minimize_app_window(title)` | Minimizes target window. |
-| `maximize_app_window(title)` | Maximizes target window. |
-| `get_current_window()` | Returns info about currently focused active window. |
-| `search_windows(pattern)` | Finds windows matching regex or substring. |
-| `wait_seconds(seconds)` | Pauses execution safely (capped at 30s). |
-| `get_action_history(last_n)` | Inspects safety audit action logs. |
-
-### 7. Mock Interview Preparation Tools (5 Tools)
-| Tool | Description |
-| :--- | :--- |
-| `start_mock_interview(interview_type, company, difficulty)` | Initiates coding, behavioral, or system design interview session tailored to target employer. |
-| `get_coding_hint()` | Advances through 4-rung Socratic hint ladder (Conceptual -> Algorithmic -> Data Structure -> Partial Snippet). |
-| `analyze_behavioral_star_answer(response_text)` | Evaluates candidate answer for STAR structure and computes the crucial "I" vs "We" individual ownership ratio. |
-| `advance_system_design_interview(candidate_response)` | Submits architectural proposal and advances across the 4 design phases. |
-| `generate_interview_scorecard(...)` | Produces standardized 1-5 evaluation rubric and final hiring recommendation. |
-
-### 8. Interactive MCP Apps (SEP-1865), Resources & Prompts
-- **Entrypoint Tools (`aux_pane` / `global`):** `open_form_review()`, `open_tracker_dashboard()`, `open_interview_board()`, backed by 9 app-only tools (`app_*`, `visibility: ["app"]`).
-- **MCP Resources (`6`):** `applygenie://profile`, `applygenie://tracker/analytics`, `applygenie://logs/recent`, `ui://applygenie/form-review.html`, `ui://applygenie/tracker-dashboard.html`, `ui://applygenie/interview-board.html`.
-- **MCP Prompts (`3`):** `apply_to_job_pipeline`, `mock_interview_session`, `resume_gap_review`.
-
-*(For exhaustive schema definitions, parameter types, return values, and prompt examples, see the [Complete Tools Reference Guide](docs/tools_reference.md).)*
-
----
-
-## 🛡️ Safety & Human-in-the-Loop Architecture
-
-ApplyGenie enforces strict safety guardrails designed for human collaboration:
-
-1. **Human Confirmation on Form Submission**: Form submission (`browser_submit_form`) requires explicit `confirm=True`, and `browser_fill_detected_form` opens the interactive Form Review UI for human inspection before submission.
-2. **Screen Corner Failsafe**: Moving the cursor to screen corner `(0, 0)` immediately halts all automation via `FailsafeTriggered`.
-3. **Local Sovereignty**: All candidate profile data, resume caches, application tracking records, and logs stay on your local disk at `~/.applygenie/`. Zero cloud telemetry or external third-party sync.
-4. **Rate Limiting**: Enforces a maximum action frequency (default: 30 actions/min) and minimum delays to prevent runaway loops.
-5. **Key Combo Shield**: Dangerous system combinations (`alt+f4`, `ctrl+alt+del`) are blocked by default.
-
-[Independent trust record for ApplyGenie](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp) - screening verdict, registry provenance, and contract drift monitoring.
-
----
-
-## 🧪 Running Tests & Verification
-
-Live verification is mandatory across all ApplyGenie modules. Run the test suite:
+<details>
+<summary><b>Streamable HTTP / SSE Server Mode</b> — for remote/shared or HTTP MCP clients</summary>
 
 ```bash
-# Run all tests
-pytest tests/ -v
+# Streamable HTTP (default port 8000)
+applygenie-mcp --transport streamable-http --host 127.0.0.1 --port 8000
 
-# Run scraping engine tests (unit + live HTTP)
-pytest tests/test_scraper.py tests/live_test_scraper.py -v
-
-# Run browser automation tests
-pytest tests/test_anti_detection.py tests/test_browser_production.py -v
-
-# Run profile & tracker tests
-pytest tests/test_profile.py tests/test_tracker.py tests/test_profile_tracker_advanced.py -v
-
-# Run live visual browser form-filling demo
-python examples/run_live_browser_demo.py
+# Legacy SSE transport
+applygenie-mcp --transport sse --host 127.0.0.1 --port 8000
 ```
 
-For complete instructions and troubleshooting, see the [Live Testing Guide](docs/live_testing.md).
+Ready-to-use client templates are also included in [examples/mcp_client_configs/](examples/mcp_client_configs/).
+
+</details>
 
 ---
 
-## 📚 Documentation Directory
+## 💬 What You Can Ask Your Agent
 
-- 🏛️ [System Architecture](docs/architecture.md) — Comprehensive technical architecture, sequence diagrams, and subsystem breakdown.
-- 🛠️ [Complete Tools Reference](docs/tools_reference.md) — Exhaustive reference of ApplyGenie's MCP tools, parameters, return schemas, and prompt examples.
-- 🕷️ [Deep Scraping Guide](docs/deep_scraping_guide.md) — Guide to ATS platforms (Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo), compensation parsing, and batch scraping.
-- 🧪 [Live Testing & Verification](docs/live_testing.md) — Guide for running unit, live HTTP, and Playwright verification suites.
-- 🛡️ [Safety & Guardrails](docs/safety.md) — Safety principles, failsafes, and human-in-the-loop policies.
+Once connected, try copy-pasting any of these workflows directly into your AI assistant:
+
+> **1. Parse & Match Against a Live URL**
+> *"Import `~/Documents/resume.pdf` into my profile, match it against `https://boards.greenhouse.io/...`, list every missing skill gap, and draft a crisp `recruiter_dm` pitch."*
+
+> **2. Guided Autofill with Pre-Submit Human Review**
+> *"Open this Workday application URL, detect all fields (including iframes and Shadow DOM), autofill from my profile with validation recovery, upload my resume PDF, and open the interactive Form Review panel so I can approve before submitting."*
+
+> **3. Funnel Analytics & Socratic Interview Prep**
+> *"Open my ApplyGenie Tracker Dashboard, flag any applications stagnant for more than 14 days, and start a hard Meta behavioral + system design mock interview."*
 
 ---
 
-## 📄 License
+## 🖥️ Interactive MCP Apps (SEP-1865), Resources & Prompts
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+ApplyGenie natively supports **SEP-1865 MCP Apps** (`text/html;profile=mcp-app`) in hosts with UI panes (`aux_pane` & `global`), while returning structured JSON cleanly in terminal/text-only MCP hosts.
 
-Developed with ❤️ by **Tanishq Mangal** (`tanishkmangal3@gmail.com`).
+### Interactive `ui://` Applications
+| App | Launcher Tool | Resource URI | App-Only Actions (`visibility: ["app"]`) | What It Does |
+| :--- | :--- | :--- | :--- | :--- |
+| **Pre-Submit Form Review** | `open_form_review()` | `ui://applygenie/form-review.html` | `app_get_form_state`, `app_apply_form_edits`, `app_submit_browser_form` | Inspect detected fields, edit values inline, and trigger explicit `confirm=True` submission. |
+| **Application Tracker Dashboard** | `open_tracker_dashboard()` | `ui://applygenie/tracker-dashboard.html` | `app_get_tracker_snapshot`, `app_update_application_status` | Explore conversion funnel rates, weekly velocity, response times, and update statuses inline. |
+| **Mock Interview Board** | `open_interview_board()` | `ui://applygenie/interview-board.html` | `app_start_mock_interview`, `app_request_coding_hint`, `app_analyze_star`, `app_advance_system_design` | Request progressive coding hints, score STAR `"I"` vs `"We"` ownership, and step through system design phases. |
+
+### Read-Only MCP Resources (`6`) & Guided Prompts (`3`)
+- **Data Resources:** `applygenie://profile` (`profile.json`), `applygenie://tracker/analytics` (funnel + velocity + response stats), `applygenie://logs/recent` (desktop safety audit log)
+- **UI Bundle Resources:** `ui://applygenie/form-review.html`, `ui://applygenie/tracker-dashboard.html`, `ui://applygenie/interview-board.html`
+- **Guided MCP Prompts:** `apply_to_job_pipeline`, `mock_interview_session`, `resume_gap_review`
+
+---
+
+## 🏛️ Architecture
+
+```mermaid
+graph LR
+    Host["MCP Host<br/>Claude · Cursor · Antigravity · Windsurf · Cline"] <-->|"stdio / streamable-http / sse"| Server["FastMCP 2.0+ Dispatcher<br/>82 Tools · 6 Resources · 3 Prompts · ToolError Guard"]
+
+    subgraph Core["ApplyGenie Subsystems"]
+        direction TB
+        Scraper["1. JobScraperEngine<br/>HTTP/2 Pool · 7 ATS Parsers · SSRF Guard"]
+        Profile["2. Profile & Matcher<br/>95-Skill / 236-Alias Ontology · 45/30/15/10 Score"]
+        Browser["3. Stealth Browser Engine<br/>Shadow DOM · Iframes · Multi-Tab · DevTools Parity"]
+        Tracker["4. Tracker & Analytics<br/>SQLite v2 · FTS5 Triggers · Funnel Metrics"]
+        Interview["5. Interview Coach<br/>4-Rung Socratic Hints · STAR · 4-Phase Design"]
+        Desktop["6. Desktop Automation<br/>Multi-Monitor DPI · Key Shield · Failsafe"]
+        UI["7. SEP-1865 MCP Apps<br/>Form Review · Tracker Dashboard · Interview Board"]
+    end
+
+    Storage[("~/.applygenie/<br/>profile.json (atomic fsync)<br/>applygenie.db (SQLite v2 + FTS5)<br/>browser_data/ · exports/ · resumes/")]
+
+    Server --> Core
+    Scraper --> Profile
+    Profile <--> Storage
+    Browser <--> Storage
+    Tracker <--> Storage
+    Server <--> UI
+```
+
+---
+
+## 🛠️ Tool Catalog (`82` Tools)
+
+At a glance across all subsystems (`70` model-facing tools + `12` UI/app-only tools — see [docs/tools_reference.md](docs/tools_reference.md) for exact parameter schemas):
+
+- **Deep Job Scraping & Career Discovery (`4`):** `scrape_job_posting`, `batch_scrape_jobs`, `scrape_career_page`, `extract_job_details`
+- **Candidate Profile & Resume Ontology (`9`):** `get_user_profile`, `get_user_profile_summary`, `setup_user_profile`, `update_profile_attribute`, `add_work_experience`, `add_education_entry`, `add_project_entry`, `save_portal_custom_answer`, `parse_resume_file`
+- **Resume Matching & Pitch Synthesis (`3`):** `import_resume_to_profile`, `match_resume_to_job` *(auto-scrapes URLs)*, `generate_tailored_pitch` *(auto-scrapes URLs)*
+- **Stealth Browser, Multi-Tab & DevTools Observability (`19`):** `browser_open`, `browser_navigate`, `browser_get_page_text`, `browser_get_page_screenshot`, `browser_get_accessibility_tree`, `browser_detect_form_fields`, `browser_fill_detected_form`, `browser_advance_wizard_step`, `browser_upload_resume`, `browser_upload_cover_letter`, `browser_submit_form`, `browser_close`, `browser_list_pages`, `browser_new_page`, `browser_select_page`, `browser_close_page`, `browser_list_network_requests`, `browser_list_console_messages`, `browser_handle_dialog`
+- **Application Tracker & Funnel Analytics (`13`):** `track_application`, `update_application_progress`, `log_application_stage`, `get_application_timeline`, `add_interview_round_notes`, `get_tracked_applications`, `search_tracked_applications`, `export_applications`, `import_applications_data`, `get_application_analytics`, `delete_application`, `get_weekly_application_velocity`, `get_response_time_analytics`
+- **Desktop Automation & Vision (`17`):** `screenshot`, `get_screen_size`, `mouse_click`, `mouse_move`, `mouse_scroll`, `mouse_drag`, `get_mouse_position`, `type_text_input`, `press_keyboard_key`, `list_open_windows`, `focus_app_window`, `minimize_app_window`, `maximize_app_window`, `get_current_window`, `search_windows`, `wait_seconds`, `get_action_history`
+- **Mock Interview Engine (`5`):** `start_mock_interview`, `get_coding_hint`, `analyze_behavioral_star_answer`, `advance_system_design_interview`, `generate_interview_scorecard`
+- **MCP App UI Entrypoints & App-Only Actions (`12`):** `open_form_review`, `open_tracker_dashboard`, `open_interview_board`, plus 9 `app_*` interactive backend tools.
+
+<details>
+<summary><b>Click to expand full parameter-level tool reference across all 7 operational pillars</b></summary>
+
+#### 1. Deep Job Scraping & ATS Extraction Tools (`4`)
+| Tool | Purpose |
+| :--- | :--- |
+| `scrape_job_posting(url, export_format)` | Scrapes Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, or Schema.org JSON-LD pages over pooled HTTP/2; optional Markdown/JSON/CSV formatting. |
+| `batch_scrape_jobs(urls, max_concurrency, export_to_file)` | Concurrent batch scraping with per-domain throttling, retries, and optional JSON export to `EXPORTS_DIR`. |
+| `scrape_career_page(url, max_pages, deep_scrape, max_jobs)` | Paginates a company career directory to discover job URLs and optionally deep-scrapes listings. |
+| `extract_job_details(html_or_text, source_url)` | Offline structured extraction from raw HTML or pasted job description text. |
+
+#### 2. Candidate Profile & Resume Intelligence (`9`)
+| Tool | Purpose |
+| :--- | :--- |
+| `get_user_profile()` / `get_user_profile_summary()` | Inspects full `~/.applygenie/profile.json` or concise candidate summary. |
+| `setup_user_profile(..., confirm_overwrite=False)` | Creates/updates contact & preferences while preserving work history, education, projects, and custom answers unless `confirm_overwrite=True`. |
+| `update_profile_attribute(field_name, value)` | Updates a Pydantic-validated field on `UserProfile`. |
+| `add_work_experience(...)` / `add_education_entry(...)` / `add_project_entry(...)` | Appends structured timeline entries atomically (`os.fsync` + `os.replace`). |
+| `save_portal_custom_answer(question_pattern, answer_text)` | Stores reusable word-boundary-matched portal Q&A responses. |
+| `parse_resume_file(filepath)` | Extracts skills (95 canonical keys / 236 aliases), education, chronology, and contact info from PDF (`pypdf`), DOCX (`python-docx`), or TXT. |
+
+#### 3. Resume-to-Job Matching & Pitches (`3`)
+| Tool | Purpose |
+| :--- | :--- |
+| `import_resume_to_profile(filepath_or_text, overwrite)` | Parses resume file or raw text and saves/merges structured fields into profile. |
+| `match_resume_to_job(job_description, resume_path_or_text)` | Accepts raw JD text, JSON, or a live `http(s)://` URL (auto-scraped via `JobScraperEngine`) and scores match (`45/30/15/10` weights) with zero empty-JD inflation. |
+| `generate_tailored_pitch(job_description, pitch_type, tone, resume_path_or_text)` | Synthesizes `"elevator"`, `"recruiter_dm"`, `"application_note"`, or `"cover_letter"` copy from JD text or live job URL. |
+
+#### 4. Stealth Browser Automation, Multi-Tab & DevTools Observability (`19`)
+| Tool | Purpose |
+| :--- | :--- |
+| `browser_open(url, headless)` / `browser_navigate(url)` / `browser_close()` | Persistent/ephemeral Chromium (with automatic system Chrome/Edge fallback), GPU/canvas/audio cloaking, URL validation (`http(s)://` only), and Challenge Radar status. |
+| `browser_get_page_text(max_chars, file_path)` / `browser_get_page_screenshot(full_page, file_path)` / `browser_get_accessibility_tree()` | Context-safe text/JPEG outputs with disk export and Playwright `aria_snapshot()` inspection. |
+| `browser_detect_form_fields(include_wizard_state)` / `browser_fill_detected_form(kinetic)` / `browser_advance_wizard_step(timeout)` | Main DOM + open Shadow DOM (`queryDeep`) + iframe traversal, React/Vue setter dispatch, categorical radio intelligence, inline validation recovery, and wizard polling. |
+| `browser_upload_resume(filepath)` / `browser_upload_cover_letter(filepath)` / `browser_submit_form(confirm=True)` | Standard `<input type="file">` + Dropzone `DataTransfer` fallback + explicit `confirm=True` submit gate. |
+| `browser_list_pages()` / `browser_new_page(url)` / `browser_select_page(page_id)` / `browser_close_page(page_id)` | Full multi-tab lifecycle management (`page_id`). |
+| `browser_list_network_requests(limit, resource_type)` / `browser_list_console_messages(limit, level)` / `browser_handle_dialog(action, prompt_text)` | DevTools-parity network response inspection, console log capture, and `alert`/`confirm`/`prompt` handling. |
+
+#### 5. Job Application Tracker & Analytics (`13`)
+| Tool | Purpose |
+| :--- | :--- |
+| `track_application(...)` / `update_application_progress(...)` / `log_application_stage(...)` / `delete_application(...)` | Full application lifecycle in SQLite v2 with stage timelines and strict `rowcount` validation. |
+| `add_interview_round_notes(...)` / `get_application_timeline(application_id)` | Structured round notes, ratings (`1..5`), and chronological stage history. |
+| `get_tracked_applications(...)` / `search_tracked_applications(query)` | Filtered listing and FTS5 search (handles `C++`, `C#`, and hyphenated queries accurately). |
+| `export_applications(...)` / `import_applications_data(...)` | Status/company-filtered JSON or CSV export and duplicate-aware import. |
+| `get_application_analytics()` / `get_weekly_application_velocity()` / `get_response_time_analytics()` | Single-batch conversion funnel, 12-week velocity, employer turnaround metrics, and stagnant (`>14d`) detection. |
+
+#### 6. Desktop Control & Vision (`17`)
+`screenshot`, `get_screen_size`, `mouse_click`, `mouse_move`, `mouse_scroll`, `mouse_drag` (with mid-drag failsafe polling), `get_mouse_position`, `type_text_input` (human jitter), `press_keyboard_key` (canonical key shield), `list_open_windows`, `focus_app_window`, `minimize_app_window`, `maximize_app_window`, `get_current_window`, `search_windows`, `wait_seconds`, `get_action_history`.
+
+#### 7. Mock Interview Preparation (`5`) & UI Entrypoints (`3` + `9`)
+`start_mock_interview` (multi-session IDs, company/difficulty routing), `get_coding_hint` (4-rung Socratic ladder), `analyze_behavioral_star_answer` (STAR + `"I"` vs `"We"` ownership ratio + stateless fallback), `advance_system_design_interview` (4 phases), `generate_interview_scorecard` (validated `1..5` rubric); plus `open_form_review`, `open_tracker_dashboard`, `open_interview_board` and 9 `app_*` interactive handlers.
+
+</details>
+
+---
+
+## ⚙️ Environment Configuration
+
+All runtime settings can be customized via environment variables (zero config required by default):
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `APPLYGENIE_DATA_DIR` | `~/.applygenie` | Overrides local storage root (`profile.json`, `applygenie.db`, `browser_data/`, `exports/`). |
+| `APPLYGENIE_BROWSER_HEADLESS` | `false` | Runs Playwright Chromium headlessly when set to `true` / `1`. |
+| `APPLYGENIE_BROWSER_CHANNEL` | `""` *(auto)* | Preferred browser channel (`chrome`, `msedge`, or blank for automatic fallback). |
+| `APPLYGENIE_BROWSER_TIMEOUT` | `30000` | Default browser launch/navigation timeout in milliseconds. |
+| `APPLYGENIE_SCRAPER_TIMEOUT` | `20.0` | HTTP request timeout in seconds for `JobScraperEngine`. |
+| `APPLYGENIE_SCRAPER_RETRIES` | `3` | Retry count with exponential backoff on HTTP 429/5xx. |
+| `APPLYGENIE_SCRAPER_DELAY` | `0.5` | Per-domain rate-limit delay in seconds. |
+| `APPLYGENIE_SCRAPER_CONCURRENCY` | `5` | Max concurrent requests in `batch_scrape_jobs`. |
+| `APPLYGENIE_ALLOW_PRIVATE_URLS` | `false` | Explicit opt-in for scraping localhost / private LAN URLs (disabled by default for SSRF defense). |
+
+---
+
+## 🛡️ Safety, Security & Sovereignty
+
+- **Explicit Human-in-the-Loop Submit Gate:** `browser_submit_form` strictly refuses to click Submit unless `confirm=True` is explicitly provided, and `browser_fill_detected_form` surfaces the interactive Form Review UI before submission.
+- **SSRF & Scheme Guardrails:** `JobScraperEngine` blocks cloud metadata endpoints (`169.254.169.254`) and loopback/private networks by default (`validate_scrape_url`), while `BrowserEngine` restricts navigation to `http(s)://`.
+- **Canonical Key-Combo Shield & Failsafe:** Order-independent combo matching blocks dangerous shortcuts (`alt+f4`, `ctrl+alt+del`, `ctrl+alt+delete`), and moving the cursor to `(0, 0)` immediately halts mouse/drag automation via `FailsafeTriggered` (with negative multi-monitor support).
+- **Zero Cloud Telemetry:** All resumes, credentials, SQLite records, and browser sessions remain locally inside `~/.applygenie/`.
+- **Trust & Provenance:** [Independent trust record for ApplyGenie](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp) — screening verdict, registry provenance, and contract drift monitoring.
+
+---
+
+## 🧪 Development, Linting & Testing
+
+```bash
+# Clone & install in editable dev mode
+git clone https://github.com/Eternalcodertanishq3/applygenie-mcp.git
+cd applygenie-mcp
+uv pip install -e ".[full,dev]"
+
+# Lint
+python -m ruff check src/ tests/
+
+# Run core unit & contract suite
+python -m pytest tests/ -v
+
+# Run live scraper, MCP tool, and real browser integration suites
+APPLYGENIE_ALLOW_PRIVATE_URLS=1 python -m pytest tests/live_test_scraper.py tests/live_test_mcp.py tests/live_test_browser.py -v
+```
+
+See the [Live Testing Guide](docs/live_testing.md) for environment notes and isolation details.
+
+---
+
+## 📚 Documentation
+
+- 🏛️ [System Architecture](docs/architecture.md) — Subsystem architecture and design invariants
+- 🛠️ [Complete Tools Reference](docs/tools_reference.md) — Full tool catalog, parameters, and return formats
+- 🕷️ [Deep Scraping Guide](docs/deep_scraping_guide.md) — ATS extraction engines, compensation normalization, and SSRF controls
+- 🧪 [Live Testing Guide](docs/live_testing.md) — Unit, live HTTP, and live Chrome verification
+- 🛡️ [Safety & Guardrails](docs/safety.md) — Failsafes, key shields, and human confirmation model
+- 📋 [Changelog](CHANGELOG.md) — Release history (`v0.1.0` -> `v0.4.0`)
+
+---
+
+## 📄 License & Support
+
+Licensed under the **MIT License** — see [LICENSE](LICENSE).  
+Built by **Tanishq Mangal** (`tanishkmangal3@gmail.com`).
+
+If ApplyGenie helps automate your job search or inspires your own local-first MCP server, consider giving it a **⭐ Star** on GitHub!
