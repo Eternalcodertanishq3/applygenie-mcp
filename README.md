@@ -1,6 +1,10 @@
 <div align="center">
 
-# ApplyGenie MCP 🧞‍♂️
+<p>
+  <img src="assets/banner.png" alt="ApplyGenie MCP — Model Context Protocol Career Copilot" width="780" />
+</p>
+
+# ApplyGenie MCP
 
 ### Local-First Career Copilot & Autonomous Job Application Engine for AI Agents
 
