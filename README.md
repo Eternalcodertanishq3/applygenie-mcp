@@ -14,6 +14,7 @@
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![ApplyGenie on MCPRush](https://mcprush.com/badge/applygenie-mcp/compact.svg)](https://mcprush.com/to/applygenie-mcp?ref=badge)
 [![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
+[![ApplyGenie — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-eternalcodertanishq3-applygenie-mcp?utm_source=badge)
 
 <!-- mcp-name: io.github.Eternalcodertanishq3/applygenie-mcp -->
 
