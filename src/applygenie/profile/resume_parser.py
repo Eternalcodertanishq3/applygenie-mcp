@@ -9,15 +9,11 @@ from typing import Any
 from applygenie.profile.schema import (
     CareerTrajectory,
     CategorizedSkill,
-    Certification,
     ChronologyGap,
     Education,
     Experience,
-    Language,
     Location,
     ParsedResume,
-    ParsedSection,
-    Proficiency,
     Project,
     SkillCategory,
     UserProfile,
@@ -342,24 +338,26 @@ def extract_sections(text: str) -> dict[str, str]:
     current_sec = "contact"
     sections[current_sec] = []
 
-    for i, line in enumerate(lines):
+    i = 0
+    while i < len(lines):
+        line = lines[i]
         sec_type, heading = _classify_line_as_header(line)
+        # Keep inline skill subcategories (e.g. "Languages: Python, Go") inside the skills section
+        if sec_type == "languages" and current_sec == "skills" and ":" in line:
+            sec_type = None
         if sec_type:
             current_sec = sec_type
             if current_sec not in sections:
                 sections[current_sec] = []
-            continue
-        
-        # Check underline format (e.g. "EXPERIENCE" followed by "=========")
-        if i + 1 < len(lines) and re.match(r"^[=\-~]{3,}$", lines[i + 1].strip()):
-            sec_type_next, _ = _classify_line_as_header(line)
-            if sec_type_next:
-                current_sec = sec_type_next
-                if current_sec not in sections:
-                    sections[current_sec] = []
+            # Skip underline line if immediately following header
+            if i + 1 < len(lines) and re.match(r"^[=\-~]{3,}$", lines[i + 1].strip()):
+                i += 2
                 continue
+            i += 1
+            continue
 
         sections[current_sec].append(line)
+        i += 1
 
     result = {}
     for sec, sec_lines in sections.items():
@@ -425,7 +423,7 @@ def extract_contact_info(text: str) -> dict[str, Any]:
 
     # 4. Candidate name extraction
     # Candidate name is typically in the first few lines of text before contact details
-    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     for line in lines[:6]:
         # Filter out common header words
         norm = line.lower()
@@ -439,14 +437,32 @@ def extract_contact_info(text: str) -> dict[str, Any]:
             info["last_name"] = " ".join(words[1:]) if len(words) > 1 else ""
             break
 
-    # 5. Location extraction heuristic
-    loc_match = re.search(r"(?:Location|Address|Based in)?[:\s]*([A-Za-z\s]+),\s*([A-Za-z\s]+)(?:,\s*([A-Za-z]+|\d{5,6}))?", text)
+    # 5. Location extraction heuristic (restricted to contact block / explicit labels)
+    us_states = {
+        "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN",
+        "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV",
+        "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN",
+        "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
+    }
+    contact_block = "\n".join(lines[:10])
+    loc_match = re.search(
+        r"(?:(?:Location|Address|Based in)\s*:\s*|\b)([A-Z][A-Za-z\.\s]{1,25}),\s*([A-Z]{2}|[A-Z][A-Za-z\s]{2,25})(?:,\s*([A-Za-z\s]{2,25}|\d{5,6}))?",
+        contact_block,
+    )
     if loc_match:
         city = loc_match.group(1).strip()
         state = loc_match.group(2).strip()
-        country = loc_match.group(3).strip() if loc_match.group(3) else "India"
-        if len(city) < 30 and len(state) < 30:
-            info["location"] = Location(city=city, state=state, country=country)
+        explicit_country = loc_match.group(3).strip() if loc_match.group(3) else ""
+        # Avoid matching tech skills lists in contact block
+        if city.lower() not in ALIAS_LOOKUP and state.lower() not in ALIAS_LOOKUP:
+            if explicit_country:
+                country = explicit_country
+            elif state.upper() in us_states:
+                country = "USA"
+            else:
+                country = ""
+            if len(city) < 30 and len(state) < 30 and country:
+                info["location"] = Location(city=city, state=state, country=country)
 
     return info
 
@@ -647,19 +663,29 @@ def extract_career_trajectory(experiences: list[Experience]) -> CareerTrajectory
     companies = {e.company.lower() for e in experiences if e.company}
     progression = [f"{e.title} @ {e.company}" for e in sorted_asc]
 
-    latest = experiences[0]  # First in descending order
+    # Pick active role first, otherwise most recent by end_date/start_date
+    active_roles = [
+        e for e in experiences
+        if e.end_date is None or e.end_date.strip().lower() in ("", "present", "current", "now", "ongoing")
+    ]
+    if active_roles:
+        latest = max(active_roles, key=_exp_key)
+    else:
+        latest = max(
+            experiences,
+            key=lambda e: _parse_flexible_date(e.end_date) or _parse_flexible_date(e.start_date) or datetime.min,
+        )
+
     gaps: list[ChronologyGap] = []
-    total_months = 0
+    intervals: list[tuple[datetime, datetime]] = []
 
     for i in range(len(sorted_asc)):
         curr = sorted_asc[i]
         start_dt = _parse_flexible_date(curr.start_date)
         end_dt = _parse_flexible_date(curr.end_date) if curr.end_date else datetime.now()
 
-        if start_dt and end_dt:
-            dur = (end_dt.year - start_dt.year) * 12 + (end_dt.month - start_dt.month)
-            if dur > 0:
-                total_months += dur
+        if start_dt and end_dt and end_dt >= start_dt:
+            intervals.append((start_dt, end_dt))
 
         # Gap between current end and next start
         if i < len(sorted_asc) - 1:
@@ -678,8 +704,24 @@ def extract_career_trajectory(experiences: list[Experience]) -> CareerTrajectory
                         )
                     )
 
-    total_years = round(total_months / 12, 1)
-    avg_tenure = round(total_months / max(len(experiences), 1), 1)
+    # Merge overlapping employment intervals so concurrent roles aren't double-counted
+    merged_months = 0
+    if intervals:
+        intervals.sort(key=lambda pair: pair[0])
+        merged: list[tuple[datetime, datetime]] = [intervals[0]]
+        for s_dt, e_dt in intervals[1:]:
+            prev_s, prev_e = merged[-1]
+            if s_dt <= prev_e:
+                merged[-1] = (prev_s, max(prev_e, e_dt))
+            else:
+                merged.append((s_dt, e_dt))
+        for s_dt, e_dt in merged:
+            dur = (e_dt.year - s_dt.year) * 12 + (e_dt.month - s_dt.month)
+            if dur > 0:
+                merged_months += dur
+
+    total_years = round(merged_months / 12, 1)
+    avg_tenure = round(merged_months / max(len(experiences), 1), 1)
 
     return CareerTrajectory(
         total_years=total_years,
@@ -806,22 +848,94 @@ def _finalize_project(data: dict[str, Any]) -> Project:
 # 8. High-Level Master Parser
 # ============================================================================
 
+def extract_education_entries(edu_text: str) -> list[Education]:
+    """Parse education section lines into Education models."""
+    if not edu_text:
+        return []
+    entries: list[Education] = []
+    lines = [ln.strip(" -*•–—") for ln in edu_text.splitlines() if ln.strip()]
+    degree_pat = re.compile(
+        r"\b(b\.?s\.?|b\.?a\.?|b\.?tech|b\.?e\.?|m\.?s\.?|m\.?a\.?|m\.?tech|mba|ph\.?d|bachelor(?:'s)?|master(?:'s)?|doctorate|associate)\b",
+        re.IGNORECASE,
+    )
+    year_pat = re.compile(r"\b((?:19|20)\d{2})\b")
+    gpa_pat = re.compile(r"gpa\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:/\s*(\d+(?:\.\d+)?))?", re.IGNORECASE)
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        deg_m = degree_pat.search(line)
+        if deg_m:
+            degree = line
+            field_of_study = "Computer Science"
+            if " in " in line:
+                parts = line.split(" in ", 1)
+                degree = parts[0].strip(" ,|-")
+                field_of_study = re.split(r"\s*[|\-–]\s*|\s+\b(?:at|from)\b\s+", parts[1], maxsplit=1)[0].strip()
+
+            block_lines = [line]
+            for j in range(i + 1, min(i + 4, len(lines))):
+                if degree_pat.search(lines[j]):
+                    break
+                block_lines.append(lines[j])
+            block = " ".join(block_lines)
+
+            university = "Unknown University"
+            for candidate_ln in block_lines[1:]:
+                if not year_pat.search(candidate_ln) and not gpa_pat.search(candidate_ln):
+                    university = candidate_ln
+                    break
+                if any(k in candidate_ln.lower() for k in ("university", "institute", "college", "school", "academy")):
+                    university = re.split(r"\s*[|\-–]\s*", candidate_ln)[0].strip()
+                    break
+
+            years = [int(y) for y in year_pat.findall(block)]
+            grad_year = max(years) if years else datetime.now().year
+            gpa_val: float | None = None
+            gpa_scale = 10.0
+            gpa_m = gpa_pat.search(block)
+            if gpa_m:
+                gpa_val = float(gpa_m.group(1))
+                gpa_scale = float(gpa_m.group(2)) if gpa_m.group(2) else (4.0 if gpa_val <= 4.0 else 10.0)
+
+            entries.append(
+                Education(
+                    degree=degree,
+                    field_of_study=field_of_study,
+                    university=university,
+                    graduation_year=grad_year,
+                    gpa=gpa_val,
+                    gpa_scale=gpa_scale,
+                )
+            )
+            i += len(block_lines)
+        else:
+            i += 1
+    return entries
+
+
 def parse_resume_text(text: str) -> ParsedResume:
     """Master resume parser: parses raw text into a rich ParsedResume model."""
     sections = extract_sections(text)
     contact = extract_contact_info(text)
 
-    # Extract skills from both skills section and full text
+    # Extract skills from full resume text (covers skills, summary, experience, and projects)
     skills_sec_text = sections.get("skills", "")
-    ontology_result = extract_skills_with_ontology(skills_sec_text or text)
+    exp_text = sections.get("experience", "")
+    proj_text = sections.get("projects", "")
+    summary_text = sections.get("summary", "")
+    combined_skills_text = "\n".join(part for part in (skills_sec_text, summary_text, exp_text, proj_text) if part).strip()
+    ontology_result = extract_skills_with_ontology(combined_skills_text or text)
 
     # Experience
-    exp_text = sections.get("experience", "")
     experiences = extract_experience_chronology(exp_text)
     trajectory = extract_career_trajectory(experiences) if experiences else None
 
+    # Education
+    edu_text = sections.get("education", "")
+    education = extract_education_entries(edu_text)
+
     # Projects
-    proj_text = sections.get("projects", "")
     projects = extract_project_highlights(proj_text)
 
     # Metrics
@@ -845,6 +959,7 @@ def parse_resume_text(text: str) -> ParsedResume:
         categorized_skills=ontology_result["categorized"],
         experiences=experiences,
         projects=projects,
+        education=education,
         sections=sections,
         trajectory=trajectory,
         extracted_metrics=metrics,

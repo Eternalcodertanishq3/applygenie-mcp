@@ -18,9 +18,6 @@ from applygenie.profile.schema import (
     Experience,
     Project,
     Certification,
-    Language,
-    Location,
-    SalaryRange,
 )
 from applygenie.profile.resume_parser import (
     parse_resume_file,
@@ -70,21 +67,51 @@ def save_profile(profile: UserProfile) -> str:
     return str(path)
 
 
-def create_profile(**kwargs) -> UserProfile:
-    """Create new profile from keyword args, save it."""
+def create_profile(preserve_history: bool = True, **kwargs) -> UserProfile:
+    """Create or update profile from keyword args, optionally preserving existing history."""
+    existing = load_profile() if preserve_history else None
+    if existing:
+        for attr in (
+            "education",
+            "experiences",
+            "projects",
+            "certifications",
+            "languages",
+            "custom_answers",
+            "resumes",
+            "preferred_locations",
+        ):
+            if attr not in kwargs or kwargs[attr] is None:
+                kwargs[attr] = getattr(existing, attr)
+        for opt_attr in (
+            "date_of_birth",
+            "gender",
+            "expected_salary",
+            "eeo_data",
+            "website_url",
+            "default_cover_letter_path",
+        ):
+            if opt_attr not in kwargs:
+                kwargs[opt_attr] = getattr(existing, opt_attr)
+        if "skills" not in kwargs or not kwargs["skills"]:
+            kwargs["skills"] = existing.skills
     profile = UserProfile(**kwargs)
     save_profile(profile)
     return profile
 
 
 def update_profile_field(field: str, value: Any) -> UserProfile:
-    """Update a specific top-level field."""
+    """Update a validated top-level UserProfile field."""
     profile = load_profile()
     if not profile:
         raise ValueError("Profile not found")
-    setattr(profile, field, value)
-    save_profile(profile)
-    return profile
+    if field not in UserProfile.model_fields:
+        raise ValueError(f"Invalid profile field: '{field}'")
+    data = profile.model_dump()
+    data[field] = value
+    validated = UserProfile.model_validate(data)
+    save_profile(validated)
+    return validated
 
 
 def add_education(education: Education) -> UserProfile:

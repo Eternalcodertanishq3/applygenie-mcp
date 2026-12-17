@@ -8,7 +8,6 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field
 from enum import Enum
 import re
-from typing import Any
 
 
 class WorkAuthorization(str, Enum):

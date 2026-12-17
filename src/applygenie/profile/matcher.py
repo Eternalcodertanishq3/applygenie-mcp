@@ -6,7 +6,6 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from applygenie.profile.schema import (
-    Education,
     Experience,
     ParsedResume,
     Project,
@@ -14,9 +13,7 @@ from applygenie.profile.schema import (
 )
 from applygenie.profile.resume_parser import (
     extract_skills_with_ontology,
-    extract_metrics_from_text,
     ALIAS_LOOKUP,
-    SKILL_ONTOLOGY,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,10 +47,35 @@ class MatchResult(BaseModel):
 def _extract_job_data(job: dict[str, Any] | str) -> dict[str, Any]:
     """Normalize input job representation into a standardized dictionary."""
     if isinstance(job, str):
+        stripped = job.strip()
+        # Heuristic extraction of title and company from unstructured JD text
+        inferred_title = ""
+        inferred_company = ""
+        title_m = re.search(
+            r"(?:^|\n)\s*(?:role|title|position|job title)\s*[:\-]\s*([^\n|]{2,80})",
+            stripped,
+            re.IGNORECASE,
+        )
+        if title_m:
+            inferred_title = title_m.group(1).strip()
+        comp_m = re.search(
+            r"(?:^|\n)\s*(?:company|organization|employer)\s*[:\-]\s*([^\n|]{2,60})",
+            stripped,
+            re.IGNORECASE,
+        )
+        if comp_m:
+            inferred_company = comp_m.group(1).strip()
+        else:
+            at_m = re.search(
+                r"\b(?:at|join)\s+([A-Z][A-Za-z0-9&\.\-]*(?:\s+[A-Z][A-Za-z0-9&\.\-]*){0,2})\b",
+                stripped,
+            )
+            if at_m and at_m.group(1).lower() not in {"the", "a", "an", "our"}:
+                inferred_company = at_m.group(1).strip()
         return {
-            "title": "",
-            "company": "",
-            "description": job,
+            "title": inferred_title,
+            "company": inferred_company,
+            "description": stripped,
             "skills": [],
             "requirements": [],
         }
@@ -155,6 +177,8 @@ def match_resume_to_job(
     """Compare candidate profile against job description and return detailed match metrics."""
     job_data = _extract_job_data(job)
     job_desc = job_data["description"]
+    if not job_desc.strip():
+        raise ValueError("Job description cannot be empty.")
 
     # 1. Skills Matching
     cand_skills = _extract_profile_skills(profile)
@@ -167,7 +191,7 @@ def match_resume_to_job(
     if job_skills:
         skill_score = (len(matched) / len(job_skills)) * 100.0
     else:
-        skill_score = 80.0  # Fallback baseline when no specific skills parsed from job
+        skill_score = 0.0  # Honest zero overlap when JD lists no recognized skills
 
     skill_score = min(round(skill_score, 1), 100.0)
 
@@ -178,7 +202,6 @@ def match_resume_to_job(
     if isinstance(profile, (UserProfile, ParsedResume)):
         cand_years = profile.years_of_experience if hasattr(profile, "years_of_experience") else 0.0
         if not cand_years and profile.experiences:
-            # Estimate years from experiences
             cand_years = sum(1.0 for _ in profile.experiences)
     elif isinstance(profile, dict):
         cand_years = float(profile.get("years_of_experience") or 0.0)
@@ -194,12 +217,12 @@ def match_resume_to_job(
             ratio = cand_years / req_years
             exp_score = max(round(ratio * 100.0, 1), 20.0)
     else:
-        exp_score = 90.0  # No explicit year requirement stated
+        exp_score = min(60.0 + cand_years * 8.0, 95.0) if cand_years > 0 else 50.0
         gap_years = 0.0
 
     # 3. Role Title Alignment
     job_title = job_data.get("title", "").lower()
-    title_score = 85.0
+    title_score = 50.0
     if job_title:
         title_words = set(re.findall(r"\w+", job_title))
         cand_titles = []
@@ -216,16 +239,16 @@ def match_resume_to_job(
         if common_words:
             title_score = min(70.0 + len(common_words) * 15.0, 100.0)
         else:
-            title_score = 65.0
+            title_score = 45.0
 
     # 4. Education Matching
-    edu_score = 90.0
     has_degree = False
     if isinstance(profile, (UserProfile, ParsedResume)) and profile.education:
         has_degree = True
     elif isinstance(profile, dict) and profile.get("education"):
         has_degree = True
 
+    edu_score = 75.0 if has_degree else 50.0
     if "phd" in job_desc.lower() or "doctorate" in job_desc.lower():
         edu_score = 70.0 if not has_degree else 85.0
     elif "master" in job_desc.lower():
@@ -367,7 +390,8 @@ def generate_cover_letter(
         # First sentence of description
         p_first = p_desc.split(".")[0].strip() if p_desc else ""
         if p_first:
-            project_phrase = f"For instance, through my work on {p_name}, I {p_first.lower()}."
+            lowered = p_first if (len(p_first) >= 2 and p_first[:2].isupper()) else (p_first[0].lower() + p_first[1:])
+            project_phrase = f"For instance, my work on {p_name} involved {lowered}."
 
     # Tone adjustments
     if tone.lower() == "enthusiastic":
@@ -375,7 +399,7 @@ def generate_cover_letter(
         culture_line = f"I have followed {company_name}'s innovation and would be excited to contribute directly to your team's mission."
     elif tone.lower() == "concise":
         opening = f"Please accept this application for the {role_name} position at {company_name}."
-        culture_line = f"My background directly addresses the key technical competencies you require."
+        culture_line = "My background directly addresses the key technical competencies you require."
     else:  # professional
         opening = f"I am writing to express my strong interest in the {role_name} opportunity at {company_name}."
         culture_line = f"Given {company_name}'s track record of engineering excellence, I am eager to bring my technical background and problem-solving drive to your team."

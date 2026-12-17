@@ -21,7 +21,7 @@ import logging
 import math
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -315,12 +315,12 @@ def generate_anti_detection_script(profile: Optional[HardwareProfile] = None) ->
             configurable: true
         }});
         Object.defineProperty(navProto, 'language', {{
-            get: markAsNative(function language() {{ return "{p.languages[0]}"; }}, 'get language'),
+            get: markAsNative(function language() {{ return {json.dumps(p.languages[0])}; }}, 'get language'),
             enumerable: true,
             configurable: true
         }});
         Object.defineProperty(navProto, 'platform', {{
-            get: markAsNative(function platform() {{ return "{p.platform}"; }}, 'get platform'),
+            get: markAsNative(function platform() {{ return {json.dumps(p.platform)}; }}, 'get platform'),
             enumerable: true,
             configurable: true
         }});
@@ -356,16 +356,16 @@ def generate_anti_detection_script(profile: Optional[HardwareProfile] = None) ->
 
     // 7. WebGL Unmasked Vendor and Renderer Spoofing + Extensions
     try {{
-        const spoofVendor = "{p.vendor}";
-        const spoofRenderer = "{p.renderer}";
+        const spoofVendor = {json.dumps(p.vendor)};
+        const spoofRenderer = {json.dumps(p.renderer)};
         const patchGL = (proto) => {{
             if (proto.getParameter) {{
                 const origGetParameter = proto.getParameter;
                 proto.getParameter = markAsNative(function getParameter(param) {{
                     if (param === 37445) return spoofVendor; // UNMASKED_VENDOR_WEBGL
                     if (param === 37446) return spoofRenderer; // UNMASKED_RENDERER_WEBGL
-                    if (param === 7936) return "{p.webgl_vendor}"; // VENDOR
-                    if (param === 7937) return "{p.webgl_renderer}"; // RENDERER
+                    if (param === 7936) return {json.dumps(p.webgl_vendor)}; // VENDOR
+                    if (param === 7937) return {json.dumps(p.webgl_renderer)}; // RENDERER
                     if (param === 3379) return 16384; // MAX_TEXTURE_SIZE
                     if (param === 34076) return 16384; // MAX_CUBE_MAP_TEXTURE_SIZE
                     if (param === 34024) return 16384; // MAX_RENDERBUFFER_SIZE
@@ -437,12 +437,16 @@ def generate_anti_detection_script(profile: Optional[HardwareProfile] = None) ->
         if (typeof AudioBuffer !== 'undefined' && AudioBuffer.prototype.getChannelData) {{
             const origGetChannelData = AudioBuffer.prototype.getChannelData;
             const audioSeed = {p.audio_seed};
+            const patchedBuffers = new WeakSet();
             AudioBuffer.prototype.getChannelData = markAsNative(function getChannelData(channel) {{
                 const buf = origGetChannelData.apply(this, arguments);
-                // Subtle deterministic shift on audio samples based on sample index and seed
-                for (let i = 0; i < buf.length; i += 64) {{
-                    const diff = (((i * 12345 + Math.floor(audioSeed * 1000000)) % 1000) / 10000000);
-                    buf[i] = buf[i] + diff;
+                // Guard with WeakSet so repeated calls on the same AudioBuffer remain idempotent
+                if (!patchedBuffers.has(buf)) {{
+                    patchedBuffers.add(buf);
+                    for (let i = 0; i < buf.length; i += 64) {{
+                        const diff = (((i * 12345 + Math.floor(audioSeed * 1000000)) % 1000) / 10000000);
+                        buf[i] = buf[i] + diff;
+                    }}
                 }}
                 return buf;
             }}, 'getChannelData');

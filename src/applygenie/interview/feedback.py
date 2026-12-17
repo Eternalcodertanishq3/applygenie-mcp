@@ -6,6 +6,14 @@ Implements structured 1-5 evaluations across Coding, Behavioral, and System Desi
 from typing import Any
 
 
+def _validate_scores(score_map: dict[str, int]) -> dict[str, int]:
+    """Validate that all rubric scores are integers between 1 and 5 inclusive."""
+    for name, val in score_map.items():
+        if not isinstance(val, int) or isinstance(val, bool) or val < 1 or val > 5:
+            raise ValueError(f"Invalid score for '{name}': {val}. Scores must be integers between 1 and 5.")
+    return score_map
+
+
 def format_coding_rubric(
     correctness: int,
     complexity: int,
@@ -14,12 +22,12 @@ def format_coding_rubric(
     feedback_notes: str,
 ) -> dict[str, Any]:
     """Generate standardized coding evaluation report card."""
-    scores = {
-        "algorithmic_correctness": min(max(1, correctness), 5),
-        "time_space_complexity": min(max(1, complexity), 5),
-        "code_quality_and_style": min(max(1, code_quality), 5),
-        "technical_communication": min(max(1, communication), 5),
-    }
+    scores = _validate_scores({
+        "algorithmic_correctness": correctness,
+        "time_space_complexity": complexity,
+        "code_quality_and_style": code_quality,
+        "technical_communication": communication,
+    })
     overall_score = round(sum(scores.values()) / len(scores), 1)
 
     return {
@@ -40,13 +48,13 @@ def format_behavioral_rubric(
     feedback_notes: str,
 ) -> dict[str, Any]:
     """Generate standardized behavioral evaluation report card."""
-    scores = {
-        "star_structure": min(max(1, star_structure), 5),
-        "personal_ownership": min(max(1, ownership), 5),
-        "measurable_impact": min(max(1, measurable_impact), 5),
-        "company_cultural_alignment": min(max(1, cultural_alignment), 5),
-        "executive_presence_and_delivery": min(max(1, delivery), 5),
-    }
+    scores = _validate_scores({
+        "star_structure": star_structure,
+        "personal_ownership": ownership,
+        "measurable_impact": measurable_impact,
+        "company_cultural_alignment": cultural_alignment,
+        "executive_presence_and_delivery": delivery,
+    })
     overall_score = round(sum(scores.values()) / len(scores), 1)
 
     return {
@@ -67,13 +75,13 @@ def format_system_design_rubric(
     feedback_notes: str,
 ) -> dict[str, Any]:
     """Generate standardized system design evaluation report card."""
-    scores = {
-        "requirements_and_scope": min(max(1, requirements_clarity), 5),
-        "component_architecture": min(max(1, component_architecture), 5),
-        "data_modeling_and_storage": min(max(1, data_modeling), 5),
-        "tradeoff_justification": min(max(1, tradeoffs), 5),
-        "fault_tolerance_and_resilience": min(max(1, fault_tolerance), 5),
-    }
+    scores = _validate_scores({
+        "requirements_and_scope": requirements_clarity,
+        "component_architecture": component_architecture,
+        "data_modeling_and_storage": data_modeling,
+        "tradeoff_justification": tradeoffs,
+        "fault_tolerance_and_resilience": fault_tolerance,
+    })
     overall_score = round(sum(scores.values()) / len(scores), 1)
 
     return {

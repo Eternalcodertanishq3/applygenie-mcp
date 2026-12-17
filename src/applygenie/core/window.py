@@ -77,15 +77,21 @@ def focus_window(title: str) -> str:
 def minimize_window(title: str) -> str:
     w = _find_window_fuzzy(title)
     if w:
-        w.minimize()
-        return f"Minimized window: {w.title}"
+        try:
+            w.minimize()
+            return f"Minimized window: {w.title}"
+        except Exception as e:
+            return f"Failed to minimize window {w.title}: {e}"
     return f"Window not found: {title}"
 
 def maximize_window(title: str) -> str:
     w = _find_window_fuzzy(title)
     if w:
-        w.maximize()
-        return f"Maximized window: {w.title}"
+        try:
+            w.maximize()
+            return f"Maximized window: {w.title}"
+        except Exception as e:
+            return f"Failed to maximize window {w.title}: {e}"
     return f"Window not found: {title}"
 
 def get_active_window() -> Optional[Dict]:

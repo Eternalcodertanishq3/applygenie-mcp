@@ -95,7 +95,7 @@ def resolve_profile_value(profile: UserProfile, field_path: str) -> str | None:
         ans = profile.get_custom_answer("expected ctc") or profile.custom_answers.get("expected ctc")
         if ans:
             return ans
-        return "₹6,00,000 - ₹8,00,000"
+        return None
 
     parts = field_path.split('.')
     current: Any = profile
@@ -323,7 +323,19 @@ def dispatch_form_events(target: Any, selector: str, value: Any = None) -> None:
         return
     ev_script = """
     ([sel, val]) => {
-        const el = document.querySelector(sel);
+        function queryDeep(root, selector) {
+            const direct = root.querySelector(selector);
+            if (direct) return direct;
+            const all = root.querySelectorAll('*');
+            for (const node of all) {
+                if (node.shadowRoot) {
+                    const hit = queryDeep(node.shadowRoot, selector);
+                    if (hit) return hit;
+                }
+            }
+            return null;
+        }
+        const el = queryDeep(document, sel);
         if (!el) return;
         if (val !== undefined && val !== null) {
             const proto = Object.getPrototypeOf(el);
@@ -354,12 +366,25 @@ def detect_field_validation_error(target: Any, selector: str) -> str | None:
         return None
     val_script = """
     (sel) => {
-        const el = document.querySelector(sel);
+        function queryDeep(root, selector) {
+            const direct = root.querySelector(selector);
+            if (direct) return direct;
+            const all = root.querySelectorAll('*');
+            for (const node of all) {
+                if (node.shadowRoot) {
+                    const hit = queryDeep(node.shadowRoot, selector);
+                    if (hit) return hit;
+                }
+            }
+            return null;
+        }
+        const el = queryDeep(document, sel);
         if (!el) return null;
+        const rootNode = el.getRootNode ? el.getRootNode() : document;
         if (el.getAttribute('aria-invalid') === 'true') {
             const errId = el.getAttribute('aria-errormessage') || el.getAttribute('aria-describedby');
             if (errId) {
-                const errEl = document.getElementById(errId);
+                const errEl = (rootNode.getElementById ? rootNode.getElementById(errId) : null) || document.getElementById(errId);
                 if (errEl && errEl.innerText) return errEl.innerText.trim();
             }
             return 'Field marked invalid via aria-invalid';
@@ -513,20 +538,20 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                         target.keyboard.type(value)
                     human_delay(0.15, 0.3)
                     
-                    opt_sel = f"[role='option']:has-text('{value}'), .select__option:has-text('{value}'), li:has-text('{value}')"
                     clicked = False
                     if hasattr(target, "locator"):
-                        loc = target.locator(opt_sel)
-                        cnt = loc.count() if hasattr(loc, "count") else 0
+                        opt_loc = target.locator("[role='option'], .select__option, li").filter(has_text=value)
+                        cnt = opt_loc.count() if hasattr(opt_loc, "count") else 0
                         if (isinstance(cnt, (int, float)) and cnt > 0) or (not isinstance(cnt, (int, float)) and cnt):
-                            if hasattr(loc, "first") and hasattr(loc.first, "click"):
-                                loc.first.click()
+                            if hasattr(opt_loc, "first") and hasattr(opt_loc.first, "click"):
+                                opt_loc.first.click()
                                 clicked = True
                     if not clicked and hasattr(target, "keyboard"):
                         target.keyboard.press("ArrowDown")
                         human_delay(0.1, 0.15)
                         target.keyboard.press("Enter")
-                    results.append(FillResult(field, value, True, source, f"Selected combobox option for '{value}'"))
+                        clicked = True
+                    results.append(FillResult(field, value, clicked, source, f"Selected combobox option for '{value}'" if clicked else f"No combobox option matched '{value}'"))
                     continue
                 except Exception as cb_err:
                     logger.warning(f"Combobox fill error on {field.label}: {cb_err}")
@@ -534,14 +559,21 @@ def fill_form_fields(page: Any, fields: list[FormField], profile: UserProfile, k
                     continue
 
             elif field.field_type == "select" and field.options:
-                # Matching for native select options
-                matched = False
+                # Exact match first, then whole-word boundary match to avoid e.g. 'In' -> 'Indiana'
+                matched_opt = None
+                val_low = value.lower().strip()
                 for opt in field.options:
-                    if value.lower() in opt.lower() or opt.lower() in value.lower():
-                        target.select_option(field.selector, label=opt)
-                        matched = True
+                    if opt.lower().strip() == val_low:
+                        matched_opt = opt
                         break
-                if not matched:
+                if not matched_opt:
+                    for opt in field.options:
+                        if re.search(rf"\b{re.escape(val_low)}\b", opt.lower()) or (len(opt.strip()) >= 3 and re.search(rf"\b{re.escape(opt.lower().strip())}\b", val_low)):
+                            matched_opt = opt
+                            break
+                if matched_opt:
+                    target.select_option(field.selector, label=matched_opt)
+                else:
                     results.append(FillResult(field, value, False, "user_input_needed", "Select option not found"))
                     continue
                 dispatch_form_events(target, field.selector, value)

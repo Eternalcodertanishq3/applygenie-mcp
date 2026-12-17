@@ -8,7 +8,6 @@ error recovery, and format export (JSON/Markdown/CSV).
 
 from __future__ import annotations
 
-import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import socket
@@ -21,11 +20,8 @@ import httpx
 from applygenie.scraper.engine import (
     JobScraperEngine,
     scrape_job_posting,
-    batch_scrape_jobs,
-    extract_job_details,
 )
 from applygenie.scraper.models import (
-    EmploymentType,
     JobPosting,
     RemotePolicy,
     ScrapeBatchResult,

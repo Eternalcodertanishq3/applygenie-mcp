@@ -2,7 +2,7 @@
 
 import pytest
 from applygenie.core.safety import (
-    SafetyManager, FailsafeTriggered, RateLimitExceeded, ActionType
+    SafetyManager, FailsafeTriggered, ActionType
 )
 
 

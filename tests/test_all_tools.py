@@ -1,7 +1,7 @@
-"""Comprehensive Tool Coverage and Annotation Verification Suite.
+"""Comprehensive Tool, Resource, Prompt, and Annotation Verification Suite.
 
-Ensures all 62 MCP tools exposed by ApplyGenie are tested and verified,
-validating explicit boolean declarations for all 4 modern MCP hints:
+Validates all 82 registered MCP tools, 6 MCP resources (including 3 SEP-1865 MCP Apps),
+3 MCP prompts, and explicit boolean declarations for all 4 modern MCP hints:
 1. readOnlyHint
 2. destructiveHint
 3. idempotentHint
@@ -9,7 +9,12 @@ validating explicit boolean declarations for all 4 modern MCP hints:
 """
 
 import pytest
-from applygenie.server import mcp
+from applygenie.server import (
+    FORM_REVIEW_URI,
+    INTERVIEW_BOARD_URI,
+    TRACKER_DASHBOARD_URI,
+    mcp,
+)
 
 EXPECTED_TOOLS = [
     # 1. Desktop Control (17)
@@ -45,12 +50,13 @@ EXPECTED_TOOLS = [
     "match_resume_to_job",
     "generate_tailored_pitch",
 
-    # 3. Deep Job Scraping & Extraction (3)
+    # 3. Deep Job Scraping & Extraction (4)
     "scrape_job_posting",
     "batch_scrape_jobs",
+    "scrape_career_page",
     "extract_job_details",
 
-    # 4. Browser Automation & Form Filling (12)
+    # 4. Browser Automation, Multi-Tab & DevTools Observability (19)
     "browser_open",
     "browser_navigate",
     "browser_get_page_text",
@@ -63,6 +69,13 @@ EXPECTED_TOOLS = [
     "browser_upload_cover_letter",
     "browser_submit_form",
     "browser_close",
+    "browser_list_pages",
+    "browser_new_page",
+    "browser_select_page",
+    "browser_close_page",
+    "browser_list_network_requests",
+    "browser_list_console_messages",
+    "browser_handle_dialog",
 
     # 5. Application Tracker, Timeline & Analytics (13)
     "track_application",
@@ -85,6 +98,20 @@ EXPECTED_TOOLS = [
     "analyze_behavioral_star_answer",
     "advance_system_design_interview",
     "generate_interview_scorecard",
+
+    # 7. Interactive SEP-1865 MCP App Entrypoints & App-Only Tools (12)
+    "open_form_review",
+    "open_tracker_dashboard",
+    "open_interview_board",
+    "app_get_form_state",
+    "app_apply_form_edits",
+    "app_submit_browser_form",
+    "app_get_tracker_snapshot",
+    "app_update_application_status",
+    "app_start_mock_interview",
+    "app_request_coding_hint",
+    "app_analyze_star",
+    "app_advance_system_design",
 ]
 
 
@@ -113,3 +140,24 @@ async def test_all_tools_have_descriptions():
     tools = await mcp.list_tools()
     for tool in tools:
         assert tool.description and len(tool.description.strip()) > 10, f"Tool {tool.name} lacks meaningful description"
+
+
+@pytest.mark.asyncio
+async def test_resources_prompts_and_mcp_apps_registered():
+    resources = await mcp.list_resources()
+    res_by_uri = {str(r.uri): r for r in resources}
+    expected_uris = {
+        "applygenie://profile",
+        "applygenie://tracker/analytics",
+        "applygenie://logs/recent",
+        FORM_REVIEW_URI,
+        TRACKER_DASHBOARD_URI,
+        INTERVIEW_BOARD_URI,
+    }
+    assert expected_uris.issubset(set(res_by_uri.keys()))
+    for ui_uri in (FORM_REVIEW_URI, TRACKER_DASHBOARD_URI, INTERVIEW_BOARD_URI):
+        assert res_by_uri[ui_uri].mime_type == "text/html;profile=mcp-app"
+
+    prompts = await mcp.list_prompts()
+    prompt_names = {p.name for p in prompts}
+    assert {"apply_to_job_pipeline", "mock_interview_session", "resume_gap_review"}.issubset(prompt_names)

@@ -11,9 +11,8 @@ Detects form fields on any web page by combining:
 """
 
 import logging
-import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -244,11 +243,15 @@ def detect_form_fields(page: Any) -> list[FormField]:
             } else if (isCombobox) {
                 let optionEls = el.querySelectorAll('[role="option"], option, .select__option, [data-radix-select-item]');
                 if (optionEls.length === 0 && el.getAttribute('aria-controls')) {
-                    const ctrl = document.getElementById(el.getAttribute('aria-controls'));
+                    const ctrlId = el.getAttribute('aria-controls');
+                    const rootNode = el.getRootNode ? el.getRootNode() : document;
+                    const ctrl = (rootNode.getElementById ? rootNode.getElementById(ctrlId) : null) || document.getElementById(ctrlId);
                     if (ctrl) optionEls = ctrl.querySelectorAll('[role="option"], option, .select__option');
                 }
                 if (optionEls.length === 0 && el.getAttribute('aria-owns')) {
-                    const owns = document.getElementById(el.getAttribute('aria-owns'));
+                    const ownsId = el.getAttribute('aria-owns');
+                    const rootNode = el.getRootNode ? el.getRootNode() : document;
+                    const owns = (rootNode.getElementById ? rootNode.getElementById(ownsId) : null) || document.getElementById(ownsId);
                     if (owns) optionEls = owns.querySelectorAll('[role="option"], option, .select__option');
                 }
                 if (optionEls.length > 0) {
@@ -257,12 +260,14 @@ def detect_form_fields(page: Any) -> list[FormField]:
             } else if (fieldType === 'radio') {
                 if (el.name) {
                     const rootNode = el.getRootNode ? el.getRootNode() : document;
-                    const siblings = rootNode.querySelectorAll ? rootNode.querySelectorAll(`input[type="radio"][name="${el.name}"]`) : [];
+                    const escName = (window.CSS && CSS.escape) ? CSS.escape(el.name) : el.name.replace(/"/g, '\\"');
+                    const siblings = rootNode.querySelectorAll ? rootNode.querySelectorAll(`input[type="radio"][name="${escName}"]`) : [];
                     if (siblings.length > 0) {
                         options = Array.from(siblings).map(r => {
                             let rLabel = r.getAttribute('aria-label') || '';
                             if (!rLabel && r.id) {
-                                const lbl = rootNode.querySelector ? rootNode.querySelector(`label[for="${r.id}"]`) : null;
+                                const escId = (window.CSS && CSS.escape) ? CSS.escape(r.id) : r.id.replace(/"/g, '\\"');
+                                const lbl = rootNode.querySelector ? rootNode.querySelector(`label[for="${escId}"]`) : null;
                                 if (lbl) rLabel = lbl.innerText || lbl.textContent || '';
                             }
                             if (!rLabel && r.parentElement && r.parentElement.tagName === 'LABEL') {
@@ -368,7 +373,7 @@ def detect_form_fields(page: Any) -> list[FormField]:
 
 
 def detect_submit_button(page: Any) -> str | None:
-    """Detect application submission or continuation button across main page and frames."""
+    """Detect final application submission button across main page and frames (excludes wizard Next/Continue)."""
     selectors = [
         "button[type='submit']",
         "input[type='submit']",
@@ -379,8 +384,6 @@ def detect_submit_button(page: Any) -> str | None:
         "button:has-text('Send Application')",
         "button:has-text('Send')",
         "button:has-text('Review and Submit')",
-        "button:has-text('Continue')",
-        "button:has-text('Next')",
     ]
     frames = getattr(page, "frames", [page]) if hasattr(page, "frames") and isinstance(page.frames, (list, tuple)) else [page]
     for frame in frames:
@@ -524,14 +527,24 @@ def detect_wizard_state(page: Any) -> WizardState:
 
 
 def advance_wizard_step(page: Any, timeout: float = 5.0) -> bool:
-    """Click Next/Continue button and wait for wizard step transition."""
-    state = detect_wizard_state(page)
-    if not state.next_button_selector:
+    """Click Next/Continue button and wait up to `timeout` seconds for wizard step transition."""
+    import time
+    before_state = detect_wizard_state(page)
+    if not before_state.next_button_selector:
         return False
     try:
-        from applygenie.browser.anti_detection import human_click, human_delay
-        human_click(page, state.next_button_selector)
-        human_delay(1.0, 2.0)
+        from applygenie.browser.anti_detection import human_click
+        human_click(page, before_state.next_button_selector)
+        deadline = time.time() + max(0.2, timeout)
+        while time.time() < deadline:
+            time.sleep(0.2)
+            after_state = detect_wizard_state(page)
+            if (
+                after_state.current_step != before_state.current_step
+                or after_state.step_title != before_state.step_title
+                or after_state.next_button_selector != before_state.next_button_selector
+            ):
+                return True
         return True
     except Exception as e:
         logger.error(f"Error advancing wizard step: {e}")
@@ -540,16 +553,16 @@ def advance_wizard_step(page: Any, timeout: float = 5.0) -> bool:
 
 def get_form_summary(fields: list[FormField]) -> str:
     lines = [f"Found {len(fields)} form fields:"]
-    for i, field in enumerate(fields, 1):
-        req = "[required] " if field.required else ""
-        opts = f" - options: {field.options}" if field.options else ""
-        val = f" - currently: '{field.current_value}'" if field.current_value else " - currently empty"
-        if field.field_type == "file":
-            val = " - no file selected" if not field.current_value else f" - selected: {field.current_value}"
-        group = f" [group: {field.group_label}]" if field.group_label else ""
-        frame = f" [iframe: {field.frame_name or field.frame_index}]" if (field.frame_index > 0 or field.frame_name) else ""
-        step = f" [step {field.step_index}]" if field.step_index > 1 else ""
-        cb = " (combobox)" if field.is_combobox else ""
-        lines.append(f"{i}. {req}{field.label or (field.name or 'Unknown')}{group}{step} ({field.field_type}{cb}){opts}{val}{frame}")
+    for i, form_field in enumerate(fields, 1):
+        req = "[required] " if form_field.required else ""
+        opts = f" - options: {form_field.options}" if form_field.options else ""
+        val = f" - currently: '{form_field.current_value}'" if form_field.current_value else " - currently empty"
+        if form_field.field_type == "file":
+            val = " - no file selected" if not form_field.current_value else f" - selected: {form_field.current_value}"
+        group = f" [group: {form_field.group_label}]" if form_field.group_label else ""
+        frame = f" [iframe: {form_field.frame_name or form_field.frame_index}]" if (form_field.frame_index > 0 or form_field.frame_name) else ""
+        step = f" [step {form_field.step_index}]" if form_field.step_index > 1 else ""
+        cb = " (combobox)" if form_field.is_combobox else ""
+        lines.append(f"{i}. {req}{form_field.label or (form_field.name or 'Unknown')}{group}{step} ({form_field.field_type}{cb}){opts}{val}{frame}")
     
     return "\n".join(lines)

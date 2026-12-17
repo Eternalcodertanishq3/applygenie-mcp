@@ -104,8 +104,8 @@ Scrapes a single job posting by URL and returns the complete structured `JobPost
 - **Client Prompt Example**:
   > "Please scrape this job listing: https://boards.greenhouse.io/stripe/jobs/5239401"
 
-### 2. `batch_scrape_jobs(urls, max_concurrency=5)`
-Concurrently scrapes a list of job URLs with rate limiting and returns a `ScrapeBatchResult` including success/failure metrics and individual postings.
+### 2. `batch_scrape_jobs(urls, max_concurrency=5, export_to_file=False)`
+Concurrently scrapes a list of job URLs with rate limiting and returns a structured batch summary including success/failure metrics, individual postings, and optional JSON file export to `~/.applygenie/exports/`.
 - **Client Prompt Example**:
   > "Batch scrape these three postings and summarize their key requirements: [url1, url2, url3]"
 

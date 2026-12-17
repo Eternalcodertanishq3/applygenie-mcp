@@ -1,19 +1,15 @@
 """Unit and integration tests for Advanced Anti-Detection, Biometrics, and Challenge Radar."""
 
-import asyncio
 import inspect
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 import pytest
 
 from applygenie.browser.anti_detection import (
     ANTI_DETECTION_INIT_SCRIPT,
-    CHALLENGE_SELECTORS,
     DEFAULT_HARDWARE_PROFILE,
     MACOS_M_SERIES_PROFILE,
     STEALTH_INIT_SCRIPT,
     WINDOWS_INTEL_PROFILE,
-    ChallengeStatus,
-    HardwareProfile,
     async_human_delay,
     detect_captcha,
     detect_challenge,
@@ -516,10 +512,16 @@ def test_live_browser_anti_detection_evaluation():
 
     script = generate_anti_detection_script()
     with sync_playwright() as p:
-        try:
-            browser = p.chromium.launch(headless=True)
-        except Exception as e:
-            pytest.skip(f"Chromium binary not available: {e}")
+        browser = None
+        for ch in (None, "chrome", "msedge"):
+            try:
+                kw = {"headless": True} if ch is None else {"headless": True, "channel": ch}
+                browser = p.chromium.launch(**kw)
+                break
+            except Exception:
+                continue
+        if browser is None:
+            pytest.skip("Chromium/Chrome/Edge binary not available")
 
         page = browser.new_page()
         page.add_init_script(script)

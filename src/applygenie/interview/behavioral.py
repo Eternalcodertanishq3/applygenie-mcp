@@ -3,8 +3,9 @@
 Guides candidates through Situation, Task, Action, and Result structured responses.
 """
 
+import re
 from typing import Any
-from applygenie.interview.question_bank import BEHAVIORAL_QUESTIONS, BehavioralQuestion
+from applygenie.interview.question_bank import BehavioralQuestion
 
 
 class BehavioralCoach:
@@ -30,6 +31,7 @@ class BehavioralCoach:
         word_count = len(words)
 
         lower = response_text.lower()
+        clean_tokens = re.findall(r"[a-z']+", lower)
 
         # Heuristic detection of STAR sections
         indicators = {
@@ -39,9 +41,11 @@ class BehavioralCoach:
             "result": any(w in lower for w in ["result", "impact", "reduced", "increased", "achieved", "improved", "%", "outcomes"]),
         }
 
-        # Ownership ratio: "I" vs "We"
-        i_count = sum(1 for w in words if w.lower() in ("i", "i'm", "i've", "my", "me"))
-        we_count = sum(1 for w in words if w.lower() in ("we", "we're", "we've", "our", "us"))
+        # Ownership ratio: "I" vs "We" (punctuation-stripped tokens)
+        i_tokens = {"i", "i'm", "i've", "i'd", "i'll", "my", "me", "mine"}
+        we_tokens = {"we", "we're", "we've", "we'd", "we'll", "our", "ours", "us"}
+        i_count = sum(1 for tok in clean_tokens if tok in i_tokens)
+        we_count = sum(1 for tok in clean_tokens if tok in we_tokens)
         ownership_ratio = round(i_count / max(1, we_count), 2)
 
         # Conciseness recommendation

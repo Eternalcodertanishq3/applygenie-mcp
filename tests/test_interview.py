@@ -1,9 +1,8 @@
 """Tests for Mock Interview Engine and Scoring Rubrics."""
 
-import pytest
 from applygenie.interview.engine import session_engine
 from applygenie.interview.feedback import (
-    format_coding_rubric, format_behavioral_rubric, format_system_design_rubric
+    format_coding_rubric, format_system_design_rubric
 )
 
 

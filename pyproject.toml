@@ -1,6 +1,6 @@
 [project]
 name = "applygenie-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "ApplyGenie — Your magical AI assistant that grants your job wishes. MCP server for desktop automation, job scraping, application tracking, form filling, and mock interview preparation."
 readme = "README.md"
 license = "MIT"
@@ -27,7 +27,7 @@ dependencies = [
     "Pillow>=10.0",
     "pydantic>=2.0",
     "beautifulsoup4>=4.12",
-    "httpx>=0.24",
+    "httpx[http2]>=0.24",
     "python-docx>=1.0",
     "pypdf>=4.0",
 ]

@@ -13,11 +13,8 @@ Verifies parameter validation, error handling, structured responses, and state p
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
-import tempfile
-from pathlib import Path
 import pytest
 
 from applygenie.server import mcp
@@ -44,7 +41,19 @@ def parse_result(result):
 
 @pytest.mark.asyncio
 async def test_mcp_profile_tools():
-    """Live test profile retrieval, summary, and updates via FastMCP."""
+    """Live test profile setup, retrieval, summary, and updates via FastMCP."""
+    setup_res = await mcp.call_tool("setup_user_profile", {
+        "first_name": "Alex",
+        "last_name": "Mercer",
+        "email": "alex.mercer@example.com",
+        "phone": "+1-555-019-2831",
+        "city": "San Francisco",
+        "state": "CA",
+        "country": "USA",
+        "skills": ["Python", "Go", "Distributed Systems", "Kubernetes", "Docker", "PostgreSQL"],
+    })
+    assert not setup_res.is_error
+
     # Summary
     res = await mcp.call_tool("get_user_profile_summary", {})
     assert not res.is_error
@@ -150,11 +159,11 @@ async def test_mcp_extract_job_details():
 @pytest.mark.asyncio
 async def test_mcp_scrape_job_posting_error_handling():
     """Test error handling when passing invalid URL to scrape_job_posting."""
-    res = await mcp.call_tool("scrape_job_posting", {
-        "url": "not-a-valid-url"
-    })
-    result_text = str(parse_result(res)).lower()
-    assert res.is_error or "invalid" in result_text or "error" in result_text or "failed" in result_text
+    from fastmcp import Client
+    async with Client(mcp) as client:
+        res = await client.call_tool("scrape_job_posting", {"url": "not-a-valid-url"}, raise_on_error=False)
+        result_text = str(parse_result(res)).lower()
+        assert res.is_error or "invalid" in result_text or "error" in result_text or "failed" in result_text
 
 
 # ============================================================================

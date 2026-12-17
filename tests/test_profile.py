@@ -1,11 +1,10 @@
 """Tests for User Profile Manager and Schema validation."""
 
-import pytest
 from applygenie.profile.schema import (
-    UserProfile, Location, Experience, Education, Project, WorkAuthorization
+    Location, Experience
 )
 from applygenie.profile.manager import (
-    create_profile, load_profile, save_profile, update_profile_field, add_skill, add_experience
+    create_profile, load_profile, add_skill, add_experience
 )
 
 

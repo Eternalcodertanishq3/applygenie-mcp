@@ -3,18 +3,17 @@
 import base64
 import pytest
 from unittest.mock import MagicMock, patch
-from pathlib import Path
 from pynput.keyboard import Key, KeyCode
 
 from applygenie.core.keyboard import _parse_key
 from applygenie.core.screenshot import capture_screenshot
-from applygenie.profile.schema import UserProfile, Location, Experience, Education
+from applygenie.profile.schema import UserProfile, Location, Experience
 from applygenie.browser.form_detector import FormField
-from applygenie.browser.form_filler import match_field_to_profile, resolve_profile_value
+from applygenie.browser.form_filler import match_field_to_profile
 from applygenie.browser.file_uploader import upload_resume
 from applygenie.interview.question_bank import SYSTEM_DESIGN_QUESTIONS
 from applygenie.interview.system_design import SystemDesignInterviewer
-from applygenie.server import mcp, browser_get_page_screenshot, delete_application, get_weekly_application_velocity
+from applygenie.server import browser_get_page_screenshot, delete_application, get_weekly_application_velocity
 from fastmcp.utilities.types import Image as MCPImage
 
 

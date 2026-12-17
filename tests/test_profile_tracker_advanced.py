@@ -1,32 +1,13 @@
 """Comprehensive tests for advanced profile parsing, job matching, SQLite FTS5, timeline tracking, and analytics."""
 
-import json
-from pathlib import Path
-import pytest
 
 from applygenie.profile.schema import (
-    Education,
-    Experience,
     Location,
-    ParsedResume,
-    Project,
     SkillCategory,
     UserProfile,
-    WorkAuthorization,
 )
 from applygenie.profile.resume_parser import (
-    extract_resume_text,
-    extract_sections,
-    extract_contact_info,
-    extract_skills_with_ontology,
-    extract_experience_chronology,
-    extract_career_trajectory,
-    extract_project_highlights,
-    extract_metrics_from_text,
     parse_resume_text,
-    parse_resume_to_profile,
-    ALIAS_LOOKUP,
-    SKILL_ONTOLOGY,
 )
 from applygenie.profile.matcher import (
     match_resume_to_job,
@@ -36,18 +17,14 @@ from applygenie.profile.matcher import (
 )
 from applygenie.profile.manager import (
     create_profile,
-    load_profile,
-    save_profile,
     update_skills,
     import_profile_from_resume,
     get_profile_skills_categorized,
-    get_profile_chronology,
 )
 from applygenie.tracker.database import initialize_database
 from applygenie.tracker.models import (
     log_application,
     update_application_status,
-    get_application,
     list_applications,
     search_applications,
     log_application_stage,
@@ -199,7 +176,7 @@ def test_profile_manager_advanced_helpers(tmp_path, monkeypatch):
     test_prof_file = tmp_path / "test_prof_adv.json"
     monkeypatch.setattr("applygenie.profile.manager.PROFILE_PATH", test_prof_file)
 
-    prof = create_profile(
+    create_profile(
         first_name="Alex",
         last_name="Mercer",
         email="alex@example.com",
@@ -311,7 +288,7 @@ def test_tracker_export_and_import(tmp_path, monkeypatch):
 
     # Export to JSON
     json_path = tmp_path / "export.json"
-    export_res = export_applications(filepath=json_path, format="json")
+    export_applications(filepath=json_path, format="json")
     assert json_path.exists()
     assert "Databricks" in json_path.read_text(encoding="utf-8")
 
@@ -352,7 +329,7 @@ def test_tracker_analytics_and_conversion_rates(tmp_path, monkeypatch):
     update_application_status(id2, "interview")
     update_application_status(id2, "rejected")
 
-    id3 = log_application(company="Company C", role="Role 3", portal="LinkedIn")
+    log_application(company="Company C", role="Role 3", portal="LinkedIn")
     # Left at 'applied'
 
     stats = get_application_stats()

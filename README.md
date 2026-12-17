@@ -21,7 +21,7 @@
 
 ## 🌟 What is ApplyGenie?
 
-ApplyGenie is the open-source, local-first bridge between job discovery, application submission, funnel management, and interview readiness. It runs locally on your computer as an MCP server, empowering AI coding agents (**Claude Desktop**, **Cursor**, **Google Antigravity**, **Windsurf**, and **VS Code / Cline**) with **62 specialized tools** across 7 operational pillars:
+ApplyGenie is the open-source, local-first bridge between job discovery, application submission, funnel management, and interview readiness. It runs locally on your computer as an MCP server, empowering AI coding agents (**Claude Desktop**, **Cursor**, **Google Antigravity**, **Windsurf**, and **VS Code / Cline**) with **82 MCP tools** (70 model-facing + 12 interactive SEP-1865 MCP App UI/app-only tools), **6 MCP resources**, and **3 guided MCP prompts** across 7 operational pillars:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -29,23 +29,25 @@ ApplyGenie is the open-source, local-first bridge between job discovery, applica
 └────────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
- [1. DEEP JOB SCRAPER] ──► Extracts Greenhouse, Lever, Workday, Ashby, SmartRecruiters
-       │                    Normalizes salary, location, remote policy, skills & perks
+ [1. DEEP JOB SCRAPER] ──► Extracts Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo
+       │                    Normalizes salary, location, remote policy, skills & perks (HTTP/2)
        ▼
- [2. RESUME ONTOLOGY]  ──► Deep PDF/DOCX parsing, 300+ skill taxonomy, chronology gaps
-       │
+ [2. RESUME ONTOLOGY]  ──► PDF/DOCX/TXT parsing (pypdf / python-docx), 95 canonical skills
+       │                    (236 aliases), career trajectory, education & chronology gaps
        ▼
- [3. JOB MATCHER]      ──► Computes match % (skills, seniority, title), identifies gaps,
+ [3. JOB MATCHER]      ──► Auto-scrapes URLs via JobScraperEngine, scores 45/30/15/10 weights,
        │                    synthesizes customized cover letters & recruiter DMs
        ▼
- [4. STEALTH BROWSER]  ──► Playwright CDP cloaking, Challenge Radar, Fitts's Law Bézier,
-       │                    human typing jitter, shadow DOM / iframe form autofill
+ [4. STEALTH BROWSER]  ──► Playwright Chromium/Chrome stealth init-scripts, Challenge Radar,
+       │                    multi-tab, network/console/dialog tools, Shadow DOM / iframe autofill
        ▼
  [5. APPLICATION DB]   ──► SQLite v2, FTS5 full-text search, stage timelines, interview
        │                    notes, funnel conversion metrics, stagnant application alerts
        ▼
  [6. MOCK INTERVIEWS]  ──► 4-rung Socratic coding ladders, behavioral STAR coaching
-                            ("I" vs "We" ownership ratio), 4-phase system design state machine
+       │                    ("I" vs "We" ownership ratio), 4-phase system design state machine
+       ▼
+ [7. MCP APPS (UI)]    ──► Interactive SEP-1865 Form Review, Tracker Dashboard & Interview Board
 ```
 
 ---
@@ -63,15 +65,15 @@ graph TD
     end
 
     subgraph FastMCPServer["ApplyGenie FastMCP Server (src/applygenie/server.py)"]
-        Router["62-Tool MCP Dispatcher & Pydantic Schema Validator"]
+        Router["82-Tool / 6-Resource / 3-Prompt MCP Dispatcher & ToolError Guard"]
         Safety["Safety Shield & Human-in-the-Loop Auditor"]
     end
 
     subgraph Pillars["Core Operational Pillars"]
-        P1["1. Deep Scraping Engine<br/>(Greenhouse, Lever, Workday, Ashby, Taleo)"]
-        P2["2. Profile & Resume Intelligence<br/>(300+ Skill Ontology, Trajectory, Gaps)"]
-        P3["3. Resume-to-Job Matching<br/>(Weighted Scoring, Cover Letters, Pitches)"]
-        P4["4. Stealth Browser Automation<br/>(CDP Cloaking, Biometric Jitter, Autofill)"]
+        P1["1. Deep Scraping Engine<br/>(Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo)"]
+        P2["2. Profile & Resume Intelligence<br/>(95-Skill / 236-Alias Ontology, Trajectory, Gaps)"]
+        P3["3. Resume-to-Job Matching<br/>(45/30/15/10 Scoring, URL Auto-Scrape, Pitches)"]
+        P4["4. Stealth Browser Automation<br/>(Init-Script Stealth, Multi-Tab, DevTools Parity, Autofill)"]
         P5["5. Application Tracker & Analytics<br/>(SQLite v2, FTS5 Search, Funnel Velocity)"]
         P6["6. Mock Interview Engine<br/>(Socratic Ladders, STAR Coaching, Scorecards)"]
         P7["7. Desktop Control & Vision<br/>(Screenshots, DPI Clicks, Windows)"]
@@ -201,15 +203,16 @@ Add to your extension's `mcpSettings.json`:
 
 ---
 
-## 🛠️ Complete MCP Tool Reference (62 Tools)
+## 🛠️ Complete MCP Tool Reference (82 Tools, 6 Resources, 3 Prompts)
 
-### 1. Deep Job Scraping & ATS Extraction Tools (3 Tools)
+### 1. Deep Job Scraping & ATS Extraction Tools (4 Tools)
 *Comprehensive documentation available in the [Deep Scraping Guide](docs/deep_scraping_guide.md).*
 
 | Tool | Description |
 | :--- | :--- |
-| `scrape_job_posting(url, export_format)` | Deeply scrapes structured job postings from Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, or generic pages. Extracts compensation, skills, requirements, remote policy, and benefits. Optionally exports to Markdown/JSON/CSV. |
-| `batch_scrape_jobs(urls, max_concurrency, export_format)` | Concurrently scrapes multiple job postings with per-domain rate limiting, exponential backoff, and progress metrics. |
+| `scrape_job_posting(url, export_format)` | Deeply scrapes structured job postings from Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo, or generic pages over pooled HTTP/2. Optionally formats as Markdown/JSON/CSV. |
+| `batch_scrape_jobs(urls, max_concurrency, export_to_file)` | Concurrently scrapes multiple job postings with per-domain rate limiting, exponential backoff, and optional JSON export to `~/.applygenie/exports/`. |
+| `scrape_career_page(url, max_pages, deep_scrape, max_jobs)` | Discovers job posting links from a company career directory with pagination and optional immediate deep-scraping. |
 | `extract_job_details(html_or_text, source_url)` | Extracts structured job posting information from raw HTML or pasted job description text without network overhead. |
 
 ### 2. Candidate Profile & Resume Intelligence Tools (9 Tools)
@@ -217,36 +220,43 @@ Add to your extension's `mcpSettings.json`:
 | :--- | :--- |
 | `get_user_profile()` | Retrieves the complete candidate profile from `~/.applygenie/profile.json`. |
 | `get_user_profile_summary()` | Returns concise summary of candidate credentials, skills count, and experiences. |
-| `setup_user_profile(...)` | Initializes or overwrites candidate profile data, URLs, location, and job search defaults. |
-| `update_profile_attribute(field_name, value)` | Updates a specific top-level field (e.g. `notice_period`, `willing_to_relocate`, `linkedin_url`). |
+| `setup_user_profile(..., confirm_overwrite=False)` | Initializes or updates candidate profile data (preserves existing history unless `confirm_overwrite=True`). |
+| `update_profile_attribute(field_name, value)` | Updates a validated top-level field (e.g. `notice_period`, `willing_to_relocate`, `linkedin_url`). |
 | `add_work_experience(...)` | Appends a structured employment or internship record to candidate profile. |
 | `add_education_entry(...)` | Appends academic degree qualification to profile. |
 | `add_project_entry(...)` | Appends a software portfolio project to profile. |
 | `save_portal_custom_answer(question_pattern, answer_text)` | Saves reusable answer for recurring open-ended portal questions (e.g. "Why should we hire you?"). |
-| `parse_resume_file(filepath)` | Extracts text from PDF or DOCX resume using `pdfplumber` or `python-docx`. |
+| `parse_resume_file(filepath)` | Extracts and parses text, skills, education, and chronology from PDF (`pypdf`), DOCX (`python-docx`), or TXT resumes. |
 
 ### 3. Resume-to-Job Matching & Pitch Tools (3 Tools)
 | Tool | Description |
 | :--- | :--- |
-| `import_resume_to_profile(filepath, overwrite)` | Parses resume file, extracts contact info, categorized skills, and career history, and saves to profile. |
-| `match_resume_to_job(job_description_or_url)` | Scores resume against job requirements (0-100%). Computes skill overlap, missing keywords, experience alignment, strengths, and gap recommendations. |
-| `generate_tailored_pitch(job_description_or_url, pitch_type)` | Generates customized outreach copy: `"elevator"` (30s pitch), `"recruiter_dm"` (LinkedIn note), or `"cover_letter"` (full letter). |
+| `import_resume_to_profile(filepath_or_text, overwrite)` | Parses resume file or pasted text, extracts contact info, categorized skills, education, and career history, and saves/merges to profile. |
+| `match_resume_to_job(job_description, resume_path_or_text)` | Scores resume against a plain-text JD, JSON dict, or live job URL (auto-scraped via `JobScraperEngine`) using 45/30/15/10 weights. |
+| `generate_tailored_pitch(job_description, pitch_type, tone, resume_path_or_text)` | Generates customized outreach copy (`"elevator"`, `"recruiter_dm"`, `"application_note"`, or `"cover_letter"`), auto-scraping live job URLs when passed. |
 
-### 4. Stealth Browser Automation & Form Autofill Tools (12 Tools)
+### 4. Stealth Browser Automation, Multi-Tab & DevTools Observability (19 Tools)
 | Tool | Description |
 | :--- | :--- |
-| `browser_open(url, headless)` | Launches Playwright Chromium with deep CDP cloaking, discrete GPU profiles, and canvas/audio seed hashing. |
+| `browser_open(url, headless)` | Launches Playwright Chromium (with automatic system Chrome/Edge fallback), init-script stealth, GPU profiles, and canvas/audio seeding. |
 | `browser_navigate(url)` | Navigates active browser tab to target URL with automated Challenge Radar monitoring. |
-| `browser_get_page_text()` | Extracts visible text content from current webpage. |
-| `browser_get_page_screenshot()` | Captures high-res JPEG screenshot of the browser viewport. |
-| `browser_get_accessibility_tree()` | Retrieves full ARIA accessibility snapshot to inspect comboboxes, listboxes, and dialogs. |
-| `browser_detect_form_fields()` | Detects inputs, textareas, selects, comboboxes, and file uploads across main DOM, Shadow DOM, and iframes. |
-| `browser_fill_detected_form(kinetic)` | Autonomously maps candidate profile data to detected inputs. With `kinetic=True`, simulates human cubic Bézier mouse movement and typing jitter. |
-| `browser_advance_wizard_step()` | Clicks "Next" or "Continue" in multi-step job application wizards. |
+| `browser_get_page_text(max_chars, file_path)` | Extracts visible text content with optional `max_chars` truncation or `file_path` disk export. |
+| `browser_get_page_screenshot(full_page, file_path)` | Captures JPEG screenshot of the browser tab with optional `file_path` disk export. |
+| `browser_get_accessibility_tree()` | Retrieves ARIA / accessibility snapshot (`aria_snapshot()` / `accessibility.snapshot()`) to inspect comboboxes, listboxes, and dialogs. |
+| `browser_detect_form_fields(include_wizard_state)` | Detects inputs, textareas, selects, comboboxes, and file uploads across main DOM, open Shadow DOM, and iframes. |
+| `browser_fill_detected_form(kinetic)` | Maps candidate profile data to detected inputs with validation recovery and launches the interactive **Pre-Submit Form Review** MCP App. |
+| `browser_advance_wizard_step(timeout)` | Clicks "Next" or "Continue" in multi-step job application wizards and waits for step transition. |
 | `browser_upload_resume(filepath)` | Uploads resume PDF/DOCX to detected file input or HTML5 drag-and-drop dropzone across all frames. |
 | `browser_upload_cover_letter(filepath)` | Uploads cover letter file to detected cover letter field. |
 | `browser_submit_form(confirm=True)` | Clicks submit button (**Requires explicit confirmation `confirm=True`**). |
 | `browser_close()` | Closes browser gracefully and releases resources. |
+| `browser_list_pages()` | Lists open browser tabs with `page_id`, `url`, `title`, and `is_selected`. |
+| `browser_new_page(url)` | Opens a new browser tab and optionally navigates to a URL. |
+| `browser_select_page(page_id)` | Switches active browser tab by `page_id`. |
+| `browser_close_page(page_id)` | Closes a browser tab by `page_id` (or active tab if omitted). |
+| `browser_list_network_requests(limit, resource_type)` | Lists captured HTTP responses and failed network requests from the browser session. |
+| `browser_list_console_messages(limit, level)` | Lists captured console logs, warnings, and errors from the active browser session. |
+| `browser_handle_dialog(action, prompt_text)` | Arms an `accept` or `dismiss` handler for alert/confirm/prompt dialogs. |
 
 ### 5. Job Application Tracker & Analytics Tools (13 Tools)
 | Tool | Description |
@@ -295,6 +305,11 @@ Add to your extension's `mcpSettings.json`:
 | `advance_system_design_interview(candidate_response)` | Submits architectural proposal and advances across the 4 design phases. |
 | `generate_interview_scorecard(...)` | Produces standardized 1-5 evaluation rubric and final hiring recommendation. |
 
+### 8. Interactive MCP Apps (SEP-1865), Resources & Prompts
+- **Entrypoint Tools (`aux_pane` / `global`):** `open_form_review()`, `open_tracker_dashboard()`, `open_interview_board()`, backed by 9 app-only tools (`app_*`, `visibility: ["app"]`).
+- **MCP Resources (`6`):** `applygenie://profile`, `applygenie://tracker/analytics`, `applygenie://logs/recent`, `ui://applygenie/form-review.html`, `ui://applygenie/tracker-dashboard.html`, `ui://applygenie/interview-board.html`.
+- **MCP Prompts (`3`):** `apply_to_job_pipeline`, `mock_interview_session`, `resume_gap_review`.
+
 *(For exhaustive schema definitions, parameter types, return values, and prompt examples, see the [Complete Tools Reference Guide](docs/tools_reference.md).)*
 
 ---
@@ -303,7 +318,7 @@ Add to your extension's `mcpSettings.json`:
 
 ApplyGenie enforces strict safety guardrails designed for human collaboration:
 
-1. **Human Confirmation on Form Submission**: Form submission (`browser_submit_form`) requires explicit `confirm=True`. By default, ApplyGenie populates 95% of inputs, takes a visual screenshot for human review, and pauses.
+1. **Human Confirmation on Form Submission**: Form submission (`browser_submit_form`) requires explicit `confirm=True`, and `browser_fill_detected_form` opens the interactive Form Review UI for human inspection before submission.
 2. **Screen Corner Failsafe**: Moving the cursor to screen corner `(0, 0)` immediately halts all automation via `FailsafeTriggered`.
 3. **Local Sovereignty**: All candidate profile data, resume caches, application tracking records, and logs stay on your local disk at `~/.applygenie/`. Zero cloud telemetry or external third-party sync.
 4. **Rate Limiting**: Enforces a maximum action frequency (default: 30 actions/min) and minimum delays to prevent runaway loops.
@@ -339,7 +354,7 @@ For complete instructions and troubleshooting, see the [Live Testing Guide](docs
 ## 📚 Documentation Directory
 
 - 🏛️ [System Architecture](docs/architecture.md) — Comprehensive technical architecture, sequence diagrams, and subsystem breakdown.
-- 🛠️ [Complete Tools Reference](docs/tools_reference.md) — Exhaustive reference of all 62 MCP tools, parameters, return schemas, and prompt examples.
+- 🛠️ [Complete Tools Reference](docs/tools_reference.md) — Exhaustive reference of ApplyGenie's MCP tools, parameters, return schemas, and prompt examples.
 - 🕷️ [Deep Scraping Guide](docs/deep_scraping_guide.md) — Guide to ATS platforms (Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Taleo), compensation parsing, and batch scraping.
 - 🧪 [Live Testing & Verification](docs/live_testing.md) — Guide for running unit, live HTTP, and Playwright verification suites.
 - 🛡️ [Safety & Guardrails](docs/safety.md) — Safety principles, failsafes, and human-in-the-loop policies.

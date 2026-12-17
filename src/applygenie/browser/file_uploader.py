@@ -93,7 +93,19 @@ def simulate_drag_and_drop(target: Any, dropzone_selector: str, filepath: str) -
 
         dnd_script = """
         ([sel, b64, fname, mtype]) => {
-            const dropzone = document.querySelector(sel);
+            function queryDeep(root, selector) {
+                const direct = root.querySelector(selector);
+                if (direct) return direct;
+                const all = root.querySelectorAll('*');
+                for (const node of all) {
+                    if (node.shadowRoot) {
+                        const hit = queryDeep(node.shadowRoot, selector);
+                        if (hit) return hit;
+                    }
+                }
+                return null;
+            }
+            const dropzone = queryDeep(document, sel);
             if (!dropzone) return false;
             
             const byteChars = atob(b64);
@@ -123,10 +135,11 @@ def simulate_drag_and_drop(target: Any, dropzone_selector: str, filepath: str) -
 
 
 def verify_upload(page: Any, filename: str) -> bool:
-    """Verify in the DOM that the uploaded file appears as an attached document chip or remove button."""
+    """Verify in the DOM that the uploaded file appears in an input[type=file] or upload chip."""
     try:
         verify_selectors = [
-            f"*:has-text('{filename}')",
+            f".file-upload-success:has-text('{filename}')",
+            f"[data-testid*='file-card']:has-text('{filename}')",
             "button:has-text('Remove')",
             "button:has-text('Delete')",
             "[aria-label*='Remove' i]",
@@ -136,6 +149,16 @@ def verify_upload(page: Any, filename: str) -> bool:
         ]
         frames = getattr(page, "frames", [page]) if hasattr(page, "frames") and isinstance(page.frames, (list, tuple)) else [page]
         for frame in frames:
+            if hasattr(frame, "evaluate"):
+                try:
+                    has_file = frame.evaluate(
+                        "(fname) => Array.from(document.querySelectorAll('input[type=\"file\"]')).some(el => el.files && Array.from(el.files).some(f => f.name === fname))",
+                        filename,
+                    )
+                    if has_file:
+                        return True
+                except Exception:
+                    pass
             for sel in verify_selectors:
                 if hasattr(frame, "locator"):
                     loc = frame.locator(sel)
@@ -217,8 +240,12 @@ def upload_resume(
             try:
                 if hasattr(frame, "locator"):
                     loc = frame.locator(sel)
-                    if loc.count() > 0:
+                    cnt = loc.count()
+                    if cnt == 1:
                         frame.set_input_files(sel, str(path))
+                        return True if caller_wants_bool else f"Successfully uploaded {path.name}"
+                    if cnt > 1:
+                        loc.first.set_input_files(str(path))
                         return True if caller_wants_bool else f"Successfully uploaded {path.name}"
                 elif hasattr(frame, "set_input_files"):
                     frame.set_input_files(sel, str(path))
@@ -297,8 +324,12 @@ def upload_cover_letter(
             try:
                 if hasattr(frame, "locator"):
                     loc = frame.locator(sel)
-                    if loc.count() > 0:
+                    cnt = loc.count()
+                    if cnt == 1:
                         frame.set_input_files(sel, str(path))
+                        return True if caller_wants_bool else f"Successfully uploaded {path.name}"
+                    if cnt > 1:
+                        loc.first.set_input_files(str(path))
                         return True if caller_wants_bool else f"Successfully uploaded {path.name}"
                 elif hasattr(frame, "set_input_files"):
                     frame.set_input_files(sel, str(path))

@@ -1,3 +1,4 @@
+import asyncio
 import ctypes
 import logging
 import time
@@ -8,28 +9,36 @@ from applygenie.config import FAILSAFE_ENABLED
 
 logger = logging.getLogger(__name__)
 mouse = Controller()
+_DPI_INITIALIZED = False
+
 
 class FailsafeError(Exception):
     pass
 
+
 def _get_dpi_scale() -> float:
     """Query Windows DPI and return scaling factor."""
+    global _DPI_INITIALIZED
     try:
         user32 = ctypes.windll.user32
-        user32.SetProcessDPIAware()
+        if not _DPI_INITIALIZED:
+            user32.SetProcessDPIAware()
+            _DPI_INITIALIZED = True
         dpi = user32.GetDpiForSystem()
         return dpi / 96.0
     except Exception:
         return 1.0
+
 
 def _adjust_for_dpi(x: int, y: int) -> Tuple[int, int]:
     """Adjust coordinates based on DPI scale."""
     scale = _get_dpi_scale()
     return int(x * scale), int(y * scale)
 
+
 def _check_failsafe(x: int, y: int):
-    """Abort if close to (0,0)."""
-    if FAILSAFE_ENABLED and x <= 5 and y <= 5:
+    """Abort if close to primary top-left corner (0,0) without breaking negative multi-monitor coords."""
+    if FAILSAFE_ENABLED and abs(x) <= 5 and abs(y) <= 5:
         logger.error("Failsafe triggered.")
         raise FailsafeError("Mouse coordinates triggered failsafe abort.")
 
@@ -58,27 +67,58 @@ def right_click(x: int, y: int) -> str:
     return click(x, y, button="right", clicks=1)
 
 def drag(start_x: int, start_y: int, end_x: int, end_y: int, duration: float = 0.5) -> str:
-    """Click and drag from start to end."""
+    """Click and drag from start to end with endpoint and mid-drag failsafe checks."""
     _check_failsafe(start_x, start_y)
+    _check_failsafe(end_x, end_y)
     adj_start = _adjust_for_dpi(start_x, start_y)
     adj_end = _adjust_for_dpi(end_x, end_y)
-    
+
     mouse.position = adj_start
     time.sleep(0.05)
     mouse.press(Button.left)
-    time.sleep(0.05)
-    
-    # Simple linear interpolation for drag
-    steps = int(duration * 60)
-    for i in range(steps):
-        t = i / steps
-        cur_x = int(adj_start[0] + (adj_end[0] - adj_start[0]) * t)
-        cur_y = int(adj_start[1] + (adj_end[1] - adj_start[1]) * t)
-        mouse.position = (cur_x, cur_y)
-        time.sleep(duration / steps)
-        
-    mouse.position = adj_end
-    mouse.release(Button.left)
+    try:
+        time.sleep(0.05)
+        steps = max(1, int(duration * 60))
+        for i in range(steps):
+            pos = get_position()
+            _check_failsafe(pos["x"], pos["y"])
+            t = i / steps
+            cur_x = int(adj_start[0] + (adj_end[0] - adj_start[0]) * t)
+            cur_y = int(adj_start[1] + (adj_end[1] - adj_start[1]) * t)
+            mouse.position = (cur_x, cur_y)
+            time.sleep(duration / steps)
+
+        mouse.position = adj_end
+    finally:
+        mouse.release(Button.left)
+    return f"Dragged from ({start_x}, {start_y}) to ({end_x}, {end_y})"
+
+
+async def drag_async(start_x: int, start_y: int, end_x: int, end_y: int, duration: float = 0.5) -> str:
+    """Non-blocking async click-and-drag with failsafe monitoring."""
+    _check_failsafe(start_x, start_y)
+    _check_failsafe(end_x, end_y)
+    adj_start = _adjust_for_dpi(start_x, start_y)
+    adj_end = _adjust_for_dpi(end_x, end_y)
+
+    mouse.position = adj_start
+    await asyncio.sleep(0.05)
+    mouse.press(Button.left)
+    try:
+        await asyncio.sleep(0.05)
+        steps = max(1, int(duration * 60))
+        for i in range(steps):
+            pos = get_position()
+            _check_failsafe(pos["x"], pos["y"])
+            t = i / steps
+            cur_x = int(adj_start[0] + (adj_end[0] - adj_start[0]) * t)
+            cur_y = int(adj_start[1] + (adj_end[1] - adj_start[1]) * t)
+            mouse.position = (cur_x, cur_y)
+            await asyncio.sleep(duration / steps)
+
+        mouse.position = adj_end
+    finally:
+        mouse.release(Button.left)
     return f"Dragged from ({start_x}, {start_y}) to ({end_x}, {end_y})"
 
 def scroll(direction: str, amount: int = 3) -> str:

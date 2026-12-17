@@ -19,28 +19,16 @@ from __future__ import annotations
 import os
 import tempfile
 import time
-from pathlib import Path
 import pytest
 
-from applygenie.browser.anti_detection import (
-    HardwareProfile,
-    get_anti_detection_args,
-    get_realistic_user_agent,
-    get_realistic_viewport,
-)
 from applygenie.browser.engine import BrowserEngine
 from applygenie.browser.file_uploader import upload_resume
 from applygenie.browser.form_detector import (
-    FormField,
-    WizardState,
     detect_form_fields,
     detect_wizard_state,
 )
 from applygenie.browser.form_filler import (
-    FillResult,
     fill_form_fields,
-    match_field_to_profile,
-    resolve_profile_value,
 )
 from applygenie.profile.schema import Education, Experience, Location, UserProfile
 

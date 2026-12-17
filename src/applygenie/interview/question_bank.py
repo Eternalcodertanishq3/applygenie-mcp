@@ -164,6 +164,23 @@ BEHAVIORAL_QUESTIONS: list[BehavioralQuestion] = [
             "Bias for action under uncertainty",
         ],
     ),
+    BehavioralQuestion(
+        id="bias-for-action-velocity",
+        question="Tell me about a time you shipped an impactful technical improvement or unblocked a critical milestone under tight time constraints.",
+        competency="bias_for_action",
+        company_framework="Meta Move Fast (Impact & Bias for Action)",
+        star_guide={
+            "Situation": "Describe the bottleneck, deadline pressure, and business urgency.",
+            "Task": "Clarify what had to ship vs what could safely be deferred.",
+            "Action": "Detail your rapid prototyping, pragmatic tradeoffs, and cross-team alignment.",
+            "Result": "Quantify time saved, revenue/latency impact, and follow-up hardening.",
+        },
+        evaluation_criteria=[
+            "Pragmatic scope cuts without sacrificing safety",
+            "Speed of execution and clear ownership",
+            "Measurable production impact",
+        ],
+    ),
 ]
 
 
@@ -208,6 +225,27 @@ SYSTEM_DESIGN_QUESTIONS: list[SystemDesignQuestion] = [
             "Token Bucket vs Leaky Bucket vs Sliding Window Log vs Sliding Window Counter",
             "Centralized Redis vs Local synchronized in-memory rate limiting",
             "Hard throttling (HTTP 429) vs graceful degradation",
+        ],
+    ),
+    SystemDesignQuestion(
+        id="global-feed-fanout",
+        title="Design a Global Real-Time Notification & Feed Fan-Out System",
+        difficulty="hard",
+        scale_requirements="50M DAU, 1M events/sec peak, celebrity accounts with 20M+ followers, <500ms p99 delivery latency across regions.",
+        key_components=[
+            "Event Ingestion Gateway & Kafka/Pulsar Partitioned Log",
+            "Hybrid Fan-Out Engine (Push for normal users, Pull for celebrity accounts)",
+            "Regional Presence & WebSocket Edge Gateways",
+            "Deduplication, Idempotency & Dead-Letter Retry Pipeline",
+        ],
+        stress_scenarios=[
+            "A celebrity with 30M followers publishes simultaneously during a global sports final.",
+            "An entire regional WebSocket tier reconnects at once (thundering herd).",
+        ],
+        tradeoffs_to_probe=[
+            "Fan-out-on-write vs Fan-out-on-read hybrid threshold tuning",
+            "At-least-once vs exactly-once delivery guarantees with client deduplication",
+            "Backpressure shedding vs priority queueing under downstream saturation",
         ],
     ),
 ]

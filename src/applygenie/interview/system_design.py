@@ -4,7 +4,7 @@ Orchestrates structured architecture interviews across Scope, HLD, Deep Dive, an
 """
 
 from typing import Any
-from applygenie.interview.question_bank import SYSTEM_DESIGN_QUESTIONS, SystemDesignQuestion
+from applygenie.interview.question_bank import SystemDesignQuestion
 
 PHASES = ["1. Scope & Requirements", "2. High-Level Design (HLD)", "3. Component Deep Dive", "4. Stress Scenarios & Bottlenecks"]
 
@@ -50,16 +50,19 @@ class SystemDesignInterviewer:
                     "List the main API endpoints (e.g. POST /v1/url, GET /:hash)."
                 )
             case 2:
+                components = ", ".join(self.question.key_components)
+                tradeoffs = "; ".join(self.question.tradeoffs_to_probe)
                 next_prompt = (
                     f"Phase 3: Component Deep Dive\n"
-                    f"Let's focus on key components: {', '.join(self.question.key_components[:2])}.\n"
+                    f"Let's focus on key components: {components}.\n"
                     f"What database schema and indexing strategy would you choose? Explain tradeoffs: "
-                    f"{self.question.tradeoffs_to_probe[0]}"
+                    f"{tradeoffs}"
                 )
             case 3:
+                scenarios = "; ".join(self.question.stress_scenarios)
                 next_prompt = (
                     f"Phase 4: Stress Testing & Failure Modes\n"
-                    f"Scenario: {self.question.stress_scenarios[0]}\n"
+                    f"Scenarios: {scenarios}\n"
                     "Where does the architecture buckle first, and what mitigation (caching, queue backpressure, sharding) do you deploy?"
                 )
             case _:

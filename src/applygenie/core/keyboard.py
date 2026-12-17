@@ -1,13 +1,38 @@
+import asyncio
 import logging
 import random
 import time
 from typing import Union
 from pynput.keyboard import Controller, Key, KeyCode
 
-from applygenie.config import BLOCKED_KEY_COMBOS
+from applygenie.config import BLOCKED_KEY_COMBOS, BLOCKED_KEY_SETS
 
 logger = logging.getLogger(__name__)
 keyboard = Controller()
+
+_COMBO_TOKEN_ALIASES = {
+    "del": "delete",
+    "control": "ctrl",
+    "lctrl": "ctrl",
+    "rctrl": "ctrl",
+    "lalt": "alt",
+    "ralt": "alt",
+    "lshift": "shift",
+    "rshift": "shift",
+    "esc": "escape",
+    "win": "cmd",
+    "windows": "cmd",
+    "super": "cmd",
+}
+
+
+def _canonicalize_combo(key_combo: str) -> tuple[list[str], frozenset[str]]:
+    """Split and canonicalize key combo tokens for order-independent safety checking."""
+    parts = [part.strip().lower() for part in key_combo.split("+")]
+    if not parts or any(not p for p in parts):
+        raise ValueError(f"Invalid key combo: {key_combo}")
+    canonical = [_COMBO_TOKEN_ALIASES.get(p, p) for p in parts]
+    return parts, frozenset(canonical)
 
 def _parse_key(key_name: str) -> Union[Key, KeyCode]:
     """Map string names to pynput key objects."""
@@ -76,19 +101,32 @@ def type_text(text: str, interval: float = 0.03) -> str:
         _randomized_delay(interval)
     return f"Successfully typed {len(text)} characters."
 
+
+async def type_text_async(text: str, interval: float = 0.03) -> str:
+    """Non-blocking async typing with randomized delays."""
+    logger.info(f"Typing text async (length: {len(text)})")
+    jitter = interval * 0.3
+    for char in text:
+        keyboard.type(char)
+        delay = random.uniform(interval - jitter, interval + jitter)
+        await asyncio.sleep(max(0.001, delay))
+    return f"Successfully typed {len(text)} characters."
+
+
 def press_key(key_combo: str) -> str:
     """Parse and execute key combos like 'ctrl+a'."""
-    normalized_combo = key_combo.lower().strip()
-    if normalized_combo in BLOCKED_KEY_COMBOS:
+    parts, canonical_set = _canonicalize_combo(key_combo)
+    normalized_combo = "+".join(parts)
+    if normalized_combo in BLOCKED_KEY_COMBOS or canonical_set in BLOCKED_KEY_SETS:
         raise ValueError(f"Blocked key combo: {key_combo}")
-    
+
     logger.info(f"Pressing key combo: {key_combo}")
-    keys_to_press = [_parse_key(k) for k in normalized_combo.split('+')]
-    
+    keys_to_press = [_parse_key(k) for k in parts]
+
     with keyboard.pressed(*keys_to_press[:-1]):
         keyboard.press(keys_to_press[-1])
         keyboard.release(keys_to_press[-1])
-        
+
     return f"Successfully pressed {key_combo}"
 
 def press_hotkey(*keys: str) -> str:

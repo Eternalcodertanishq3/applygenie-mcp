@@ -1,18 +1,14 @@
 """Comprehensive unit and integration tests for the ApplyGenie scraping engine."""
 
-from datetime import datetime
 import json
 from pathlib import Path
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-import httpx
+from unittest.mock import AsyncMock, patch
 
 from applygenie.scraper.engine import (
     JobScraperEngine,
     NetworkScrapeError,
-    batch_scrape_jobs,
     extract_job_details,
-    scrape_job_posting,
 )
 from applygenie.scraper.exporter import (
     export_batch_to_markdown,
@@ -30,22 +26,12 @@ from applygenie.scraper.models import (
     ScrapeBatchResult,
 )
 from applygenie.scraper.parsers import (
-    AshbyParser,
-    GenericJobParser,
-    GreenhouseParser,
-    LeverParser,
-    SmartRecruitersParser,
-    TaleoParser,
-    WorkdayParser,
-    clean_text,
     detect_ats,
     extract_employment_type,
-    extract_json_ld,
     extract_remote_policy,
     extract_salary,
     extract_sections,
     extract_skills,
-    get_parser,
     html_to_clean_markdown,
     parse_career_listings,
     parse_job_html,

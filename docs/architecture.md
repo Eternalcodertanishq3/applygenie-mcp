@@ -142,21 +142,21 @@ The scraping subsystem is engineered for high throughput, data completeness, and
 The profile subsystem maintains a unified, extensible schema for candidate career data:
 - **Schema (`schema.py`)**: Pydantic v2 schemas defining `UserProfile`, `Experience`, `Education`, `Project`, `Certification`, `Language`, `Location`, `SalaryRange`, `ParsedResume`, `CareerTrajectory`, `ChronologyGap`, and `SkillCategory`.
 - **Advanced Resume Parsing (`resume_parser.py`)**:
-  - Text extraction from PDF (`pdfplumber`, fallback to `pypdf`) and DOCX (`python-docx`).
+  - Text extraction from PDF (`pypdf`) and DOCX (`python-docx`).
   - Semantic section extraction (Summary, Experience, Education, Projects, Skills, Certifications).
-  - Skill Ontology Mapping: Over 100 canonical software engineering skills organized across 7 categories (`languages`, `frameworks`, `databases`, `cloud_devops`, `ai_ml`, `testing_tools`, `methodologies`) with synonym alias resolution.
-  - Experience chronology analyzer: Computes total years of experience, average tenure, promotion progression, and employment gaps (> 3 months).
+  - Skill Ontology Mapping: 95 canonical software engineering skills (236 aliases) organized across 7 categories (`languages`, `frameworks`, `databases`, `cloud_devops`, `ai_ml`, `testing_tools`, `methodologies`) with synonym alias resolution.
+  - Experience chronology analyzer: Computes total years of experience (merging overlapping intervals), average tenure, promotion progression, and employment gaps (> 3 months).
   - Impact metric extraction: Detects quantified achievements (e.g., "reduced latency by 45%", "managed $2M budget").
 - **Profile Manager (`manager.py`)**: Handles atomic JSON reads and writes to `~/.applygenie/profile.json` using temporary file staging to prevent file corruption during power interruptions or concurrent edits.
 
 ### 3. Resume-to-Job Matching & Pitch Engine (`src/applygenie/profile/matcher.py`)
 
-A specialized scoring and generative engine that compares candidate credentials against scraped job requirements:
+A specialized scoring and generative engine that compares candidate credentials against scraped job requirements (including automatic live URL scraping via `JobScraperEngine`):
 - **Weighted Multi-Factor Scoring**:
   - **Skill Overlap Score (45% weight)**: Compares required job skills against candidate's profile skills, projects, and experiences using canonical ontology mapping.
-  - **Experience & Seniority Score (25% weight)**: Compares candidate years of experience against job requirements and detects seniority keywords (Junior, Mid, Senior, Staff, Principal).
+  - **Experience & Seniority Score (30% weight)**: Compares candidate years of experience against job requirements and detects seniority keywords (Junior, Mid, Senior, Staff, Principal).
   - **Role & Title Alignment Score (15% weight)**: Evaluates semantic alignment between past job titles and target role.
-  - **Education Criteria Score (15% weight)**: Evaluates degree level requirements (Bachelors, Masters, PhD).
+  - **Education Criteria Score (10% weight)**: Evaluates degree level requirements (Bachelors, Masters, PhD).
 - **Gap Analysis & Recommendations**: Identifies exact missing keywords, strengths to emphasize, and actionable suggestions to maximize interview callback probability.
 - **Customized Cover Letter Generator**: Generates professional, enthusiastic, or concise cover letters highlighting matching skills and recent achievements.
 - **Tailored Pitch Generator**: Synthesizes 30-second elevator pitches, LinkedIn recruiter direct messages, and concise job application notes.
@@ -164,7 +164,7 @@ A specialized scoring and generative engine that compares candidate credentials 
 ### 4. Anti-Detection Stealth Browser Automation (`src/applygenie/browser/`)
 
 The browser automation subsystem is engineered to execute human-indistinguishable interactions across modern web portals:
-- **Stealth & CDP Cloaking (`anti_detection.py`)**:
+- **Stealth & Init-Script Cloaking (`anti_detection.py`)**:
   - Spoofs `navigator.webdriver` with native function wrappers (`markAsNative`).
   - Cleans internal Playwright and automation artifacts (`$cdc_`, `$wdc_`).
   - Reconstructs authentic `window.chrome` runtime and plugin arrays (`PluginArray`, `MimeTypeArray`).

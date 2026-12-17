@@ -11,23 +11,25 @@ Features:
 from __future__ import annotations
 
 import asyncio
+import html
+import ipaddress
 import logging
+import os
 import random
+import re
+import socket
 import time
-from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-from bs4 import BeautifulSoup
 
+from applygenie import config
 from applygenie.scraper.models import (
     CareerListingsResult,
     JobPosting,
     ScrapeBatchResult,
 )
 from applygenie.scraper.parsers import (
-    detect_ats,
-    get_parser,
     parse_career_listings,
     parse_job_html,
 )
@@ -70,22 +72,102 @@ class RateLimitExceededError(ScraperException):
     pass
 
 
+def is_http_url(text: str) -> bool:
+    """Return True when text is a single HTTP/HTTPS URL string."""
+    if not text or not isinstance(text, str):
+        return False
+    stripped = text.strip()
+    if "\n" in stripped or " " in stripped:
+        return False
+    parsed = urlparse(stripped)
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+_METADATA_HOSTS = {"169.254.169.254", "metadata.google.internal", "100.100.100.200"}
+
+
+def validate_scrape_url(url: str, allow_private: bool = False) -> None:
+    """Validate URL scheme and guard against SSRF to internal/metadata endpoints."""
+    if not url or not isinstance(url, str):
+        raise ValueError(f"Invalid job URL: {url}")
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        raise ValueError(f"Invalid job URL scheme (only http/https supported): {url}")
+
+    hostname = parsed.hostname.lower().strip("[]")
+    if hostname in _METADATA_HOSTS:
+        raise ValueError(f"Blocked metadata endpoint URL: {url}")
+
+    env_allow = os.getenv("APPLYGENIE_ALLOW_PRIVATE_URLS", "").lower() in ("true", "1", "yes")
+    allow_priv = allow_private or env_allow or config.SCRAPER_ALLOW_PRIVATE_URLS
+
+    # Check literal IP first
+    try:
+        ip_obj = ipaddress.ip_address(hostname)
+        if ip_obj.is_link_local:
+            raise ValueError(f"Blocked link-local address: {url}")
+        if not allow_priv and (ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_reserved or ip_obj.is_multicast):
+            raise ValueError(f"Blocked private/loopback URL (SSRF protection): {url}")
+        return
+    except ValueError as exc:
+        if "Blocked" in str(exc):
+            raise
+
+    if not allow_priv:
+        if hostname in ("localhost",) or hostname.endswith((".local", ".internal")):
+            raise ValueError(f"Blocked local/internal hostname (SSRF protection): {url}")
+        try:
+            infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+            for info in infos:
+                resolved_ip = info[4][0].split("%")[0]
+                ip_obj = ipaddress.ip_address(resolved_ip)
+                if ip_obj.is_link_local or ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_reserved:
+                    raise ValueError(f"Blocked URL resolving to private/loopback IP ({resolved_ip}): {url}")
+        except socket.gaierror:
+            pass  # Let httpx handle DNS resolution failure during fetch
+
+
 class JobScraperEngine:
-    """Production-grade asynchronous job scraping engine with rate limiting and batch support."""
+    """Production-grade asynchronous job scraping engine with HTTP/2 pooling, rate limiting, and batch support."""
 
     def __init__(
         self,
-        timeout: float = 15.0,
-        max_retries: int = 3,
-        rate_limit_delay: float = 0.5,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        rate_limit_delay: float | None = None,
         headers: dict[str, str] | None = None,
+        allow_private_urls: bool | None = None,
     ):
-        self.timeout = timeout
-        self.max_retries = max_retries
-        self.rate_limit_delay = rate_limit_delay
+        self.timeout = timeout if timeout is not None else config.SCRAPER_TIMEOUT
+        self.max_retries = max_retries if max_retries is not None else config.SCRAPER_MAX_RETRIES
+        self.rate_limit_delay = rate_limit_delay if rate_limit_delay is not None else config.SCRAPER_RATE_LIMIT_DELAY
+        self.allow_private_urls = allow_private_urls if allow_private_urls is not None else config.SCRAPER_ALLOW_PRIVATE_URLS
         self.headers = headers or DEFAULT_HEADERS.copy()
         self._domain_last_request: dict[str, float] = {}
         self._lock = asyncio.Lock()
+        self._clients: dict[int, httpx.AsyncClient] = {}
+
+    def _get_client(self) -> httpx.AsyncClient:
+        """Return a pooled HTTP/2 AsyncClient bound to the current event loop."""
+        loop_id = id(asyncio.get_running_loop())
+        client = self._clients.get(loop_id)
+        if client is None or client.is_closed:
+            client = httpx.AsyncClient(
+                headers=self.headers,
+                follow_redirects=True,
+                timeout=self.timeout,
+                verify=True,
+                http2=True,
+            )
+            self._clients[loop_id] = client
+        return client
+
+    async def aclose(self) -> None:
+        """Close any pooled HTTP clients."""
+        for client in list(self._clients.values()):
+            if not client.is_closed:
+                await client.aclose()
+        self._clients.clear()
 
     async def _throttle_domain(self, domain: str) -> None:
         """Enforce domain-specific minimum delay between requests."""
@@ -99,32 +181,28 @@ class JobScraperEngine:
             self._domain_last_request[domain] = time.time()
 
     async def fetch_html(self, url: str) -> str:
-        """Fetch webpage HTML with retries and exponential backoff."""
+        """Fetch webpage HTML using pooled HTTP/2 client with retries and exponential backoff."""
+        validate_scrape_url(url, allow_private=self.allow_private_urls)
         domain = urlparse(url).netloc.lower()
         await self._throttle_domain(domain)
 
         attempt = 0
         last_exception: Exception | None = None
+        client = self._get_client()
 
         while attempt < self.max_retries:
             attempt += 1
             try:
-                async with httpx.AsyncClient(
-                    headers=self.headers,
-                    follow_redirects=True,
-                    timeout=self.timeout,
-                    verify=True,
-                ) as client:
-                    response = await client.get(url)
+                response = await client.get(url)
 
-                    if response.status_code == 429:
-                        wait_sec = (2 ** attempt) + random.uniform(0.5, 1.5)
-                        logger.warning(f"Rate limited (429) for {url}. Backing off {wait_sec:.1f}s...")
-                        await asyncio.sleep(wait_sec)
-                        continue
+                if response.status_code == 429:
+                    wait_sec = (2 ** attempt) + random.uniform(0.5, 1.5)
+                    logger.warning(f"Rate limited (429) for {url}. Backing off {wait_sec:.1f}s...")
+                    await asyncio.sleep(wait_sec)
+                    continue
 
-                    response.raise_for_status()
-                    return response.text
+                response.raise_for_status()
+                return response.text
 
             except httpx.HTTPStatusError as e:
                 last_exception = e
@@ -150,9 +228,7 @@ class JobScraperEngine:
 
     async def scrape_job(self, url: str) -> JobPosting:
         """Deeply scrape a single job posting by URL."""
-        if not url or not url.startswith("http"):
-            raise ValueError(f"Invalid job URL: {url}")
-
+        validate_scrape_url(url, allow_private=self.allow_private_urls)
         html_content = await self.fetch_html(url)
         return parse_job_html(html_content, url)
 
@@ -207,7 +283,6 @@ class JobScraperEngine:
 
     def extract_job_details(self, html_or_text: str, url: str = "https://example.com/job") -> JobPosting:
         """Extract job details from either HTML or plain text job description."""
-        import re
         title_match = re.search(r"^(?:title|role|position):\s*(.+)$", html_or_text, re.IGNORECASE | re.MULTILINE)
         company_match = re.search(r"^(?:company|organization|employer):\s*(.+)$", html_or_text, re.IGNORECASE | re.MULTILINE)
         location_match = re.search(r"^(?:location):\s*(.+)$", html_or_text, re.IGNORECASE | re.MULTILINE)
@@ -235,22 +310,26 @@ class JobScraperEngine:
 
         title = extracted_title or "Job Position"
         company = extracted_company or "Company"
-        location_tag = f'<div class="location">{extracted_location}</div>' if extracted_location else ""
+        esc_title = html.escape(title)
+        esc_company = html.escape(company)
+        esc_loc = html.escape(extracted_location)
+        esc_body = html.escape(html_or_text).replace("\n", "<br/>")
+        location_tag = f'<div class="location">{esc_loc}</div>' if extracted_location else ""
 
         wrapped_html = f"""
         <html>
             <head>
-                <title>{title} at {company}</title>
-                <meta property="og:title" content="{title}"/>
-                <meta property="og:site_name" content="{company}"/>
+                <title>{esc_title} at {esc_company}</title>
+                <meta property="og:title" content="{esc_title}"/>
+                <meta property="og:site_name" content="{esc_company}"/>
             </head>
             <body>
-                <h1>{title}</h1>
-                <div class="company">{company}</div>
+                <h1>{esc_title}</h1>
+                <div class="company">{esc_company}</div>
                 {location_tag}
                 <main>
                     <div class="job-description">
-                        {html_or_text.replace(chr(10), '<br/>')}
+                        {esc_body}
                     </div>
                 </main>
             </body>

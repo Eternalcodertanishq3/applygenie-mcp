@@ -1,44 +1,27 @@
 """Comprehensive 10x production-grade test suite for ApplyGenie Browser Automation Layer."""
 
-import os
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-import pytest
 
 from applygenie.browser import (
     BrowserContextPool,
     BrowserEngine,
-    ChallengeStatus,
-    FillResult,
     FormField,
-    HardwareProfile,
-    UploadResult,
-    WizardState,
     advance_wizard_step,
     detect_challenge,
     detect_field_validation_error,
     detect_form_fields,
-    detect_submit_button,
-    detect_upload_fields,
     detect_wizard_buttons,
     detect_wizard_state,
     dispatch_form_events,
     fill_form_fields,
     generate_anti_detection_script,
-    get_anti_detection_args,
     get_form_summary,
     get_recovery_values,
-    human_click,
-    human_type,
     simulate_drag_and_drop,
-    upload_cover_letter,
-    upload_file,
-    upload_resume,
     validate_upload_file,
     verify_upload,
-    wait_for_challenge_resolution,
 )
-from applygenie.profile.schema import Location, UserProfile, WorkAuthorization
+from applygenie.profile.schema import Location, UserProfile
 
 
 # ═══════════════════════════════════════════════════════════

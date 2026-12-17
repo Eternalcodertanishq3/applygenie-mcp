@@ -2,23 +2,18 @@
 
 import asyncio
 import inspect
-import json
-import os
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
 
-from applygenie.profile.schema import UserProfile, Location, Experience, Education, WorkAuthorization
+from applygenie.profile.schema import UserProfile, Location, WorkAuthorization
 from applygenie.profile.manager import (
     create_profile,
     load_profile,
     save_profile,
-    update_profile_field,
 )
 from applygenie.tracker.database import (
     initialize_database,
     reset_database,
-    get_connection,
 )
 import applygenie.tracker.database as db_module
 from applygenie.tracker.models import log_application, get_application
@@ -27,8 +22,6 @@ from applygenie.browser.form_detector import FormField, detect_form_fields, dete
 from applygenie.browser.form_filler import (
     match_field_to_profile,
     fill_form_fields,
-    resolve_profile_value,
-    FillResult,
 )
 from applygenie.browser.stealth import (
     get_realistic_user_agent,
@@ -39,7 +32,6 @@ from applygenie.browser.stealth import (
 from applygenie.browser.engine import BrowserEngine
 from applygenie.core.safety import safety, safe_action_async, ActionType
 from applygenie.server import (
-    mcp,
     wait_seconds,
     browser_get_accessibility_tree,
     async_browser_delay,

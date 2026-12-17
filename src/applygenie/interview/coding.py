@@ -4,7 +4,7 @@ Manages interactive coding challenges, progressive hint ladders, and complexity 
 """
 
 from typing import Any
-from applygenie.interview.question_bank import CODING_QUESTIONS, CodingQuestion
+from applygenie.interview.question_bank import CodingQuestion
 
 
 class CodingSimulator:

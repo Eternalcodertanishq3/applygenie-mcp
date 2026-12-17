@@ -7,18 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.4.0] - 2026-12-17
+
+### Tier-1 Hardening, Live URL Matching, DevTools Parity & Interactive MCP Apps
+
+#### Added
+* **Interactive SEP-1865 MCP Apps (`src/applygenie/ui/`):** Added three bundled single-file MCP App views (`ui://applygenie/form-review.html`, `ui://applygenie/tracker-dashboard.html`, `ui://applygenie/interview-board.html`) launched via `open_form_review`, `open_tracker_dashboard`, and `open_interview_board` with nine app-only backend tools (`app_*`).
+* **MCP Resources & Prompts (`server.py`):** Registered `applygenie://profile`, `applygenie://tracker/analytics`, and `applygenie://logs/recent` resources plus `apply_to_job_pipeline`, `mock_interview_session`, and `resume_gap_review` prompts.
+* **Chrome DevTools Browser Parity (`browser/engine.py`, `server.py`):** Added multi-tab management (`browser_list_pages`, `browser_new_page`, `browser_select_page`, `browser_close_page`), observability (`browser_list_network_requests`, `browser_list_console_messages`, `browser_handle_dialog`), JPEG screenshots, `max_chars` / `file_path` outputs, and Playwright `aria_snapshot()` support.
+* **Live URL Auto-Scraping & Career Discovery (`server.py`, `scraper/`):** Wired `JobScraperEngine` automatically into `match_resume_to_job` and `generate_tailored_pitch`, registered `scrape_career_page`, enabled HTTP/2 connection pooling (`httpx[http2]`), and added SSRF URL validation (`validate_scrape_url`, `validate_url`) plus configurable `APPLYGENIE_ALLOW_PRIVATE_URLS`.
+
+#### Fixed
+* **Browser Launch & Shadow DOM Reliability:** Added Chrome/Edge and ephemeral fallback with bounded timeouts in `_launch_with_fallback`, `APPLYGENIE_DATA_DIR`-aware `browser_data`, Shadow DOM `queryDeep` traversal across form events, validation errors, and drag-and-drop uploads, and removed hardcoded salary defaults.
+* **Scraper, Matcher & Profile Bugs:** Fixed `batch_scrape_jobs(..., export_to_file=True)` `TypeError`, `"3 - 5 years"` salary false positives, `WorkdayParser` hostname extraction when JSON-LD company metadata is present, empty-JD matcher score inflation, `setup_user_profile` history preservation, and Pydantic validation in `update_profile_attribute`.
+* **Desktop Safety, Tracker & Interview Precision:** Fixed `ctrl+alt+del` / `f4+alt` key-shield bypasses, negative multi-monitor mouse failsafes, mid-drag failsafe polling, async desktop delays, FTS5 `"C++"` query mangling, `export_applications` status/company filters, `rowcount == 0` checks, multi-session + stateless interview handling, strict `1..5` rubric validation, and `ToolError` protocol responses.
+
+---
+
 ## [0.3.0] - 2026-11-23
 
 ### 🧞‍♂️ 10x Enhancement: Deep Scraping, Resume Ontology, Stealth Browser & FTS5 Tracker
 
 #### Added
-* **Deep ATS Job Scraper (`src/applygenie/scraper/`):** Full deterministic parsing engine with native ATS extractors for Greenhouse, Lever, Workday, Ashby, Taleo, SmartRecruiters, BambooHR, LinkedIn, and Indeed, plus generic JSON-LD microdata fallback.
-* **Resume Ontology & Intelligence (`src/applygenie/profile/`):** Deep PDF and DOCX text extraction with 300+ technical skill taxonomy, career chronology detection, and experience gap analysis (`resume_parser.py`).
-* **Weighted Job Matcher & Pitch Synthesizer (`matcher.py`):** Calculates multi-variable overlap scores between candidates and job requirements, identifies missing skills, and synthesizes tailored recruiter DMs and cover letters.
+* **Deep ATS Job Scraper (`src/applygenie/scraper/`):** Full deterministic parsing engine with native ATS extractors for Greenhouse, Lever, Workday, Ashby, Taleo, and SmartRecruiters, plus generic JSON-LD microdata fallback.
+* **Resume Ontology & Intelligence (`src/applygenie/profile/`):** PDF (`pypdf`) and DOCX (`python-docx`) text extraction with a 95-skill / 236-alias technical taxonomy, career chronology detection, and experience gap analysis (`resume_parser.py`).
+* **Weighted Job Matcher & Pitch Synthesizer (`matcher.py`):** Calculates multi-variable overlap scores (45/30/15/10 weights) between candidates and job requirements, identifies missing skills, and synthesizes tailored recruiter DMs and cover letters.
 * **Enhanced Stealth Browser Automation (`src/applygenie/browser/`):** Dynamic form field detection across Shadow DOM, nested iframes, custom comboboxes, and file uploaders (`form_detector.py`, `form_filler.py`, `file_uploader.py`).
 * **Sovereign Application Tracker v2 (`src/applygenie/tracker/`):** Upgraded SQLite schema with FTS5 full-text indexing, funnel conversion metrics, weekly velocity analytics, and timeline logs.
 * **Architecture Blueprints & Client Configs:** Comprehensive system documentation (`docs/architecture.md`, `docs/tools_reference.md`) and pre-built MCP client configuration files for Claude Desktop, Cursor, Antigravity, and Windsurf.
-* **Automated Test Coverage:** Expanded unit and integration test suite to 107 passing tests covering all 62 tools.
+* **Automated Test Coverage:** Expanded unit and integration test suite covering all 62 initial tools.
 
 ---
 

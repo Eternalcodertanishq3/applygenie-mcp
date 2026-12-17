@@ -1,9 +1,8 @@
 """Tests for Application Tracker and Analytics."""
 
-import pytest
 from applygenie.tracker.database import initialize_database
 from applygenie.tracker.models import (
-    log_application, update_application_status, get_application, list_applications, search_applications
+    log_application, update_application_status, get_application, search_applications
 )
 from applygenie.tracker.analytics import get_application_stats
 

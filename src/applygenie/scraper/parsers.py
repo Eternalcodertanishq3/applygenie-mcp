@@ -20,7 +20,7 @@ import re
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
 
 from applygenie.scraper.models import (
     CareerListingsResult,
@@ -287,44 +287,50 @@ def extract_salary(text: str) -> SalaryInfo | None:
     elif re.search(r"\b(year|yr|yearly|annum|annually|per year|/yr)\b", period_lower):
         period = "yearly"
 
-    # Regex patterns for salary
+    # Regex patterns for salary (require currency, k/kilo suffix, or pay-context keyword to prevent "3 - 5 years" false positives)
+    has_currency_in_text = bool(re.search(r"[\$\€\£\₹]|\b(?:USD|EUR|GBP|INR)\b", text, re.IGNORECASE))
+    has_pay_context = bool(re.search(r"\b(?:salary|compensation|pay|stipend|wage|rate|tc|ote|annually|hourly|annum)\b|/\s*(?:yr|year|hr|hour|mo|month)\b", text, re.IGNORECASE))
+
     # Pattern 1: $120,000 - $160,000 or $120k - $160k or $120,000 to $160,000
     range_match = re.search(
-        r"(?:[\$\€\£\₹]|USD|EUR|GBP|INR)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+)\s*(k|kilo)?\s*(?:-|–|—|to)\s*(?:[\$\€\£\₹]|USD|EUR|GBP|INR)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+)\s*(k|kilo)?\s*(?:/\s*(?:year|yr|hr|hour|mo|month)|per\s+(?:year|yr|hr|hour|mo|month)|annually|hourly)?",
+        r"([\$\€\£\₹]|USD|EUR|GBP|INR)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+)\s*(k|kilo)?\s*(?:-|–|—|to)\s*([\$\€\£\₹]|USD|EUR|GBP|INR)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+)\s*(k|kilo)?\s*(?:/\s*(?:year|yr|hr|hour|mo|month)|per\s+(?:year|yr|hr|hour|mo|month)|annually|hourly)?",
         text,
         re.IGNORECASE,
     )
 
     if range_match:
-        val1_raw, k1, val2_raw, k2 = range_match.groups()
-        try:
-            val1 = float(val1_raw.replace(",", ""))
-            val2 = float(val2_raw.replace(",", ""))
-            if k1 or (k2 and val1 < 1000):
-                val1 *= 1000
-            if k2:
-                val2 *= 1000
-
-            # Sanity checks on amounts
-            if period == "yearly" and val1 < 1000 and val2 < 1000:
-                # Probably hourly written without explicit /hr
-                if val1 < 250 and val2 < 500:
-                    period = "hourly"
-                else:
+        curr1, val1_raw, k1, curr2, val2_raw, k2 = range_match.groups()
+        trailing_unit = bool(re.search(r"^(?:\s*(?:/\s*(?:year|yr|hr|hour|mo|month)|per\s+(?:year|yr|hr|hour|mo|month)|annually|hourly))", text[range_match.end():], re.IGNORECASE))
+        matched_span = range_match.group(0)
+        has_period_suffix = bool(re.search(r"(?:/\s*(?:year|yr|hr|hour|mo|month)|per\s+(?:year|yr|hr|hour|mo|month)|annually|hourly)\s*$", matched_span, re.IGNORECASE))
+        if curr1 or curr2 or k1 or k2 or has_period_suffix or trailing_unit or (has_currency_in_text and has_pay_context):
+            try:
+                val1 = float(val1_raw.replace(",", ""))
+                val2 = float(val2_raw.replace(",", ""))
+                if k1 or (k2 and val1 < 1000):
                     val1 *= 1000
+                if k2:
                     val2 *= 1000
 
-            min_amt, max_amt = min(val1, val2), max(val1, val2)
-            raw_substr = text[max(0, range_match.start() - 5): min(len(text), range_match.end() + 15)].strip()
-            return SalaryInfo(
-                min_amount=min_amt,
-                max_amount=max_amt,
-                currency=currency,
-                period=period,
-                raw_text=raw_substr,
-            )
-        except (ValueError, TypeError):
-            pass
+                # Sanity checks on amounts
+                if period == "yearly" and val1 < 1000 and val2 < 1000:
+                    if val1 < 250 and val2 < 500:
+                        period = "hourly"
+                    else:
+                        val1 *= 1000
+                        val2 *= 1000
+
+                min_amt, max_amt = min(val1, val2), max(val1, val2)
+                raw_substr = text[max(0, range_match.start() - 5): min(len(text), range_match.end() + 15)].strip()
+                return SalaryInfo(
+                    min_amount=min_amt,
+                    max_amount=max_amt,
+                    currency=currency,
+                    period=period,
+                    raw_text=raw_substr,
+                )
+            except (ValueError, TypeError):
+                pass
 
     # Pattern 2: Single amount (e.g. Up to $150,000 or Minimum $80,000)
     single_match = re.search(
@@ -921,6 +927,9 @@ class WorkdayParser(BaseATSParser):
         return False
 
     def parse(self, url: str, html_content: str, soup: BeautifulSoup) -> JobPosting:
+        ld_list = extract_json_ld(soup)
+        ld_job = ld_list[0] if ld_list else {}
+
         # Title
         title_el = (
             soup.find(attrs={"data-automation-id": "jobPostingTitle"})
@@ -928,10 +937,15 @@ class WorkdayParser(BaseATSParser):
             or soup.find("h2")
             or soup.find("h1")
         )
-        title = clean_text(title_el.get_text()) if title_el else "Unknown Position"
+        title = clean_text(title_el.get_text()) if title_el else (ld_job.get("title") or "Unknown Position")
 
-        # Company
-        company = extract_company_from_title_tag(soup, "")
+        # Company (prefer JSON-LD hiringOrganization, then title tag, then "About <Co>", then real domain)
+        company = ""
+        hiring_org = ld_job.get("hiringOrganization")
+        if isinstance(hiring_org, dict) and hiring_org.get("name"):
+            company = str(hiring_org["name"]).strip()
+        if not company:
+            company = extract_company_from_title_tag(soup, "")
         if not company or company in ("Workday", "Workday Company", "Company"):
             about_h = soup.find(lambda tag: tag.name in ["h2", "h3", "h4"] and re.search(r"\bAbout\s+([A-Za-z0-9\s]+)", tag.get_text()))
             if about_h:
@@ -939,15 +953,21 @@ class WorkdayParser(BaseATSParser):
                 if m:
                     company = m.group(1).strip()
         if not company:
-            netloc = urlparse(url).netloc
-            if "." in netloc and not netloc.replace(".", "").isdigit():
-                company = netloc.split(".")[0].replace("-", " ").title()
+            hostname = (urlparse(url).hostname or "").lower()
+            is_ip = bool(re.match(r"^\d+(?:\.\d+){3}$", hostname)) or ":" in hostname or hostname == "localhost"
+            if "." in hostname and not is_ip:
+                company = hostname.split(".")[0].replace("-", " ").title()
         if not company:
-            company = "Adobe"
+            company = "Unknown Company"
 
         # Location
         loc_el = soup.find(attrs={"data-automation-id": "locations"}) or soup.find(attrs={"data-automation-id": "jobPostingLocation"})
         raw_loc = clean_text(loc_el.get_text()) if loc_el else ""
+        if not raw_loc and isinstance(ld_job.get("jobLocation"), dict):
+            addr = ld_job["jobLocation"].get("address")
+            if isinstance(addr, dict):
+                parts = [addr.get("addressLocality", ""), addr.get("addressRegion", ""), addr.get("addressCountry", "")]
+                raw_loc = ", ".join(p for p in parts if p)
 
         # Description
         desc_el = soup.find(attrs={"data-automation-id": "jobPostingDescription"}) or soup.find("main") or soup
@@ -1266,30 +1286,6 @@ class GenericJobParser(BaseATSParser):
             c_match = re.search(r"^(?:company|organization|employer):\s*(.+)$", clean_desc, re.IGNORECASE | re.MULTILINE)
             if c_match:
                 company = c_match.group(1).strip()
-
-        remote_policy = extract_remote_policy(clean_desc)
-        salary = extract_salary(clean_desc)
-        emp_type = extract_employment_type(clean_desc)
-        skills = extract_skills(clean_desc)
-        sections = extract_sections(soup, clean_desc)
-
-        return JobPosting(
-            url=url,
-            title=clean_text(title),
-            company=clean_text(company),
-            location=JobLocation(remote_policy=remote_policy),
-            employment_type=emp_type,
-            description_raw=clean_desc,
-            description_clean=clean_desc,
-            company_overview=sections["company_overview"],
-            requirements=sections["requirements"],
-            responsibilities=sections["responsibilities"],
-            skills=skills,
-            benefits=sections["benefits"],
-            salary=salary,
-            application_url=url,
-            source_ats="general",
-        )
 
         remote_policy = extract_remote_policy(clean_desc)
         salary = extract_salary(clean_desc)

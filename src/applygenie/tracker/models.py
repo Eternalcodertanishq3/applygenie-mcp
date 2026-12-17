@@ -8,12 +8,11 @@ import io
 import json
 import logging
 import re
-from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from applygenie.tracker.database import _fts_available, get_connection, initialize_database
+from applygenie.tracker.database import get_connection, initialize_database
 
 logger = logging.getLogger(__name__)
 
@@ -127,10 +126,12 @@ def update_application_status(app_id: int, status: str, notes: str | None = None
             params.extend([notes, notes])
 
         params.append(app_id)
-        conn.execute(
+        cursor = conn.execute(
             f"UPDATE applications SET {', '.join(updates)} WHERE id = ?",
             params,
         )
+        if cursor.rowcount == 0:
+            return f"Application #{app_id} not found."
 
         # Record in timeline
         conn.execute(
@@ -208,20 +209,30 @@ def list_applications(
 
 
 def search_applications(query: str, limit: int = 50) -> list[dict[str, Any]]:
-    """Search applications using FTS5 full-text indexing, falling back to LIKE."""
+    """Search applications using FTS5 full-text indexing, falling back safely to LIKE for symbol queries."""
     initialize_database()
     if not query or not query.strip():
         return list_applications(limit=limit)
 
     cleaned_query = query.strip()
+    raw_tokens = cleaned_query.split()
 
-    # 1. Try FTS5 search if available
-    try:
-        # Prepare FTS query: sanitize and append wildcard for prefix matching
-        # Split terms and format: term*
-        terms = [re.sub(r"[^\w]", "", t) for t in cleaned_query.split() if re.sub(r"[^\w]", "", t)]
-        if terms:
-            fts_query = " ".join(f'"{t}"*' for t in terms)
+    # Only use FTS5 when every token is plain alphanumeric/underscore (plus optional trailing '*')
+    # and does not collapse into an ambiguous single-character wildcard like 'C++' -> '"C"*'.
+    fts_terms: list[str] = []
+    use_fts = True
+    fts_reserved = {"and", "or", "not", "near"}
+    for tok in raw_tokens:
+        stripped_star = tok[:-1] if tok.endswith("*") else tok
+        if not stripped_star or stripped_star.lower() in fts_reserved or not re.fullmatch(r"[A-Za-z0-9_]+", stripped_star):
+            use_fts = False
+            break
+        fts_terms.append(f'"{stripped_star}"*')
+
+    # 1. Try FTS5 search if safe
+    if use_fts and fts_terms:
+        try:
+            fts_query = " ".join(fts_terms)
             with get_connection() as conn:
                 cursor = conn.execute(
                     """
@@ -242,20 +253,26 @@ def search_applications(query: str, limit: int = 50) -> list[dict[str, Any]]:
                         d.pop("rank", None)
                         results.append(d)
                     return results
-    except Exception as e:
-        logger.debug(f"FTS search error (falling back to LIKE): {e}")
+        except Exception as e:
+            logger.debug(f"FTS search error (falling back to LIKE): {e}")
 
-    # 2. Fallback to LIKE pattern search
+    # 2. Parameterized LIKE search across all searchable columns (handles C++, C#, full-stack, etc.)
     pattern = f"%{cleaned_query}%"
     with get_connection() as conn:
         cursor = conn.execute(
             """
             SELECT * FROM applications
-            WHERE company LIKE ? OR role LIKE ? OR notes LIKE ? OR portal LIKE ? OR location LIKE ?
+            WHERE company LIKE ?
+               OR role LIKE ?
+               OR notes LIKE ?
+               OR portal LIKE ?
+               OR location LIKE ?
+               OR job_description LIKE ?
+               OR salary_range LIKE ?
             ORDER BY applied_at DESC
             LIMIT ?
             """,
-            (pattern, pattern, pattern, pattern, pattern, limit),
+            (pattern, pattern, pattern, pattern, pattern, pattern, pattern, limit),
         )
         return [dict(row) for row in cursor.fetchall()]
 
@@ -264,7 +281,9 @@ def delete_application(app_id: int) -> str:
     """Delete an application record and its cascaded timeline and notes."""
     initialize_database()
     with get_connection() as conn:
-        conn.execute("DELETE FROM applications WHERE id = ?", (app_id,))
+        cursor = conn.execute("DELETE FROM applications WHERE id = ?", (app_id,))
+        if cursor.rowcount == 0:
+            return f"Application #{app_id} not found."
         return f"Application #{app_id} deleted."
 
 
@@ -338,6 +357,10 @@ def add_interview_note(
 ) -> int:
     """Add detailed notes for an interview round."""
     initialize_database()
+    if feedback_rating is not None and (
+        not isinstance(feedback_rating, int) or isinstance(feedback_rating, bool) or feedback_rating < 1 or feedback_rating > 5
+    ):
+        raise ValueError(f"feedback_rating must be an integer between 1 and 5 (got {feedback_rating}).")
 
     questions_json = None
     if isinstance(questions_asked, list):
@@ -441,10 +464,12 @@ def export_applications(
     format: str = "json",
     include_timeline: bool = True,
     include_interviews: bool = True,
+    status: str | None = None,
+    company: str | None = None,
 ) -> str:
-    """Export tracked applications with timeline and interview records to JSON or CSV."""
+    """Export tracked applications (optionally filtered by status/company) with timeline and interview records."""
     initialize_database()
-    apps = list_applications(limit=10000)
+    apps = list_applications(status=status, company=company, limit=10000)
 
     if format.lower() == "csv":
         output = io.StringIO()
@@ -457,15 +482,43 @@ def export_applications(
         for a in apps:
             writer.writerow(a)
         content = output.getvalue()
-    else:  # JSON
+    else:  # JSON (batch query inside single connection to avoid N+1 churn)
+        timelines_by_app: dict[int, list[dict[str, Any]]] = {}
+        notes_by_app: dict[int, list[dict[str, Any]]] = {}
+        if apps and (include_timeline or include_interviews):
+            app_ids = [a["id"] for a in apps]
+            placeholders = ",".join("?" for _ in app_ids)
+            with get_connection() as conn:
+                if include_timeline:
+                    t_rows = conn.execute(
+                        f"SELECT * FROM application_timeline WHERE application_id IN ({placeholders}) ORDER BY timestamp ASC, id ASC",
+                        app_ids,
+                    ).fetchall()
+                    for row in t_rows:
+                        d = dict(row)
+                        timelines_by_app.setdefault(d["application_id"], []).append(d)
+                if include_interviews:
+                    n_rows = conn.execute(
+                        f"SELECT * FROM interview_notes WHERE application_id IN ({placeholders}) ORDER BY created_at DESC, id DESC",
+                        app_ids,
+                    ).fetchall()
+                    for row in n_rows:
+                        d = dict(row)
+                        if d.get("questions_asked"):
+                            try:
+                                d["questions_asked"] = json.loads(d["questions_asked"])
+                            except (json.JSONDecodeError, TypeError):
+                                pass
+                        notes_by_app.setdefault(d["application_id"], []).append(d)
+
         full_export = []
         for a in apps:
             app_id = a["id"]
             record = dict(a)
             if include_timeline:
-                record["timeline"] = get_application_timeline(app_id)
+                record["timeline"] = timelines_by_app.get(app_id, [])
             if include_interviews:
-                record["interview_notes"] = get_interview_notes(app_id)
+                record["interview_notes"] = notes_by_app.get(app_id, [])
             full_export.append(record)
         content = json.dumps(full_export, indent=2, default=str)
 
@@ -488,8 +541,15 @@ def import_applications(
     raw_data: list[dict[str, Any]] = []
 
     # Parse input data
-    if isinstance(filepath_or_data, (str, Path)) and Path(str(filepath_or_data)).exists():
+    if isinstance(filepath_or_data, Path) or (
+        isinstance(filepath_or_data, str)
+        and not filepath_or_data.lstrip().startswith(("{", "["))
+        and "\n" not in filepath_or_data
+        and (filepath_or_data.lower().endswith((".json", ".csv")) or Path(filepath_or_data).exists())
+    ):
         p = Path(str(filepath_or_data))
+        if not p.exists():
+            raise FileNotFoundError(f"Import file not found: {filepath_or_data}")
         text = p.read_text(encoding="utf-8", errors="ignore")
         if p.suffix.lower() == ".csv" or format.lower() == "csv":
             reader = csv.DictReader(io.StringIO(text))
@@ -523,14 +583,16 @@ def import_applications(
                 skipped += 1
                 continue
 
-            # Check existing
+            # Exact case-insensitive duplicate check (avoids LIKE prefix false positives and limit=10 cap)
             existing_match = None
             if merge_strategy == "skip_existing":
-                existing = list_applications(company=company, limit=10)
-                for ex in existing:
-                    if ex["role"].lower() == role.lower():
-                        existing_match = ex
-                        break
+                with get_connection() as conn:
+                    row = conn.execute(
+                        "SELECT id FROM applications WHERE LOWER(company) = LOWER(?) AND LOWER(role) = LOWER(?) LIMIT 1",
+                        (company, role),
+                    ).fetchone()
+                    if row:
+                        existing_match = dict(row)
 
             if existing_match and merge_strategy == "skip_existing":
                 skipped += 1
@@ -550,22 +612,29 @@ def import_applications(
                 remote_type=item.get("remote_type"),
             )
 
-            # Update status if present
-            status = item.get("status")
-            if status and status != "applied" and status in VALID_STATUSES:
-                update_application_status(app_id, status)
-
-            # Import timeline if present
+            # Import timeline if present (skip initial 'applied' entry already logged by log_application)
             timeline = item.get("timeline")
-            if isinstance(timeline, list):
+            status = item.get("status")
+            if isinstance(timeline, list) and timeline:
+                first_skipped = False
                 for stage_entry in timeline:
                     if isinstance(stage_entry, dict) and stage_entry.get("stage"):
+                        st_name = str(stage_entry["stage"]).strip()
+                        if not first_skipped and st_name == "applied" and stage_entry.get("changed_by") == "system":
+                            first_skipped = True
+                            continue
                         log_application_stage(
                             app_id=app_id,
-                            stage=stage_entry["stage"],
+                            stage=st_name,
                             notes=stage_entry.get("notes"),
                             changed_by=stage_entry.get("changed_by", "import"),
                         )
+            elif status and status != "applied" and status in VALID_STATUSES:
+                update_application_status(app_id, status)
+
+            if status and status in VALID_STATUSES:
+                with get_connection() as conn:
+                    conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, app_id))
 
             # Import interview notes if present
             interviews = item.get("interview_notes")

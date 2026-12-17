@@ -6,11 +6,10 @@ and application response durations.
 
 import logging
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from typing import Any
 
 from applygenie.tracker.database import get_connection, initialize_database
-from applygenie.tracker.models import get_application_timeline, list_applications
 
 logger = logging.getLogger(__name__)
 
@@ -142,14 +141,19 @@ def get_application_stats() -> dict[str, Any]:
         interview_to_offer = f"{(offer_count / max(interview_count, 1) * 100):.1f}%" if interview_count > 0 else "0.0%"
         offer_to_accepted = f"{(accepted_count / max(offer_count, 1) * 100):.1f}%" if offer_count > 0 else "0.0%"
 
-        # Portal performance ranking (portals with highest interview conversion)
+        # Portal performance ranking (credit portals for any positive milestone reached, even if later rejected)
         portal_perf_cursor = conn.execute(
             """
             SELECT 
-                COALESCE(portal, 'Unknown') as portal_name,
-                COUNT(*) as total,
-                SUM(CASE WHEN status IN ('interview', 'technical', 'screening', 'offer', 'accepted') THEN 1 ELSE 0 END) as positive_responses
-            FROM applications
+                COALESCE(a.portal, 'Unknown') as portal_name,
+                COUNT(DISTINCT a.id) as total,
+                COUNT(DISTINCT CASE
+                    WHEN a.status IN ('interview', 'technical', 'screening', 'offer', 'accepted')
+                      OR t.stage IN ('interview', 'technical', 'screening', 'offer', 'accepted')
+                    THEN a.id
+                END) as positive_responses
+            FROM applications a
+            LEFT JOIN application_timeline t ON t.application_id = a.id
             GROUP BY portal_name
             HAVING total >= 1
             ORDER BY positive_responses DESC, total DESC
@@ -213,11 +217,16 @@ def get_weekly_application_velocity(weeks: int = 12) -> list[dict[str, Any]]:
         cursor = conn.execute(
             """
             SELECT 
-                strftime('%Y-%W', applied_at) as week,
-                COUNT(*) as count,
-                SUM(CASE WHEN status IN ('interview', 'technical', 'screening', 'offer', 'accepted') THEN 1 ELSE 0 END) as positive_responses
-            FROM applications
-            WHERE applied_at >= datetime('now', '-' || ? || ' days')
+                strftime('%Y-%W', a.applied_at) as week,
+                COUNT(DISTINCT a.id) as count,
+                COUNT(DISTINCT CASE
+                    WHEN a.status IN ('interview', 'technical', 'screening', 'offer', 'accepted')
+                      OR t.stage IN ('interview', 'technical', 'screening', 'offer', 'accepted')
+                    THEN a.id
+                END) as positive_responses
+            FROM applications a
+            LEFT JOIN application_timeline t ON t.application_id = a.id
+            WHERE a.applied_at >= datetime('now', '-' || ? || ' days')
             GROUP BY week
             ORDER BY week DESC
             LIMIT ?
@@ -243,21 +252,32 @@ def get_weekly_application_velocity(weeks: int = 12) -> list[dict[str, Any]]:
 
 
 def get_response_time_metrics() -> dict[str, Any]:
-    """Calculate average and median response times, time to offer/rejection, and stagnant applications."""
+    """Calculate average and median response times, milestone durations, and stagnant applications."""
     initialize_database()
-    apps = list_applications(limit=1000)
+    with get_connection() as conn:
+        apps = [dict(r) for r in conn.execute("SELECT * FROM applications ORDER BY applied_at DESC LIMIT 1000").fetchall()]
+        if not apps:
+            return {
+                "average_response_days": 0.0,
+                "median_response_days": 0.0,
+                "average_time_to_interview_days": 0.0,
+                "average_time_to_offer_days": 0.0,
+                "average_time_to_rejection_days": 0.0,
+                "portal_response_times": {},
+                "stagnant_applications_count": 0,
+                "stagnant_applications": [],
+            }
+        app_ids = [a["id"] for a in apps]
+        placeholders = ",".join("?" for _ in app_ids)
+        timeline_rows = conn.execute(
+            f"SELECT * FROM application_timeline WHERE application_id IN ({placeholders}) ORDER BY timestamp ASC, id ASC",
+            app_ids,
+        ).fetchall()
 
-    if not apps:
-        return {
-            "average_response_days": 0.0,
-            "median_response_days": 0.0,
-            "average_time_to_interview_days": 0.0,
-            "average_time_to_offer_days": 0.0,
-            "average_time_to_rejection_days": 0.0,
-            "portal_response_times": {},
-            "stagnant_applications_count": 0,
-            "stagnant_applications": [],
-        }
+    timelines_by_app: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for row in timeline_rows:
+        d = dict(row)
+        timelines_by_app[d["application_id"]].append(d)
 
     response_durations: list[float] = []
     interview_durations: list[float] = []
@@ -266,7 +286,8 @@ def get_response_time_metrics() -> dict[str, Any]:
     portal_durations: dict[str, list[float]] = defaultdict(list)
     stagnant_apps: list[dict[str, Any]] = []
 
-    now = datetime.now()
+    # SQLite CURRENT_TIMESTAMP stores naive UTC timestamps
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     for app in apps:
         app_id = app["id"]
@@ -276,18 +297,27 @@ def get_response_time_metrics() -> dict[str, Any]:
 
         portal = app.get("portal") or "Unknown"
         status = app.get("status")
+        timeline = timelines_by_app.get(app_id, [])
 
-        timeline = get_application_timeline(app_id)
-        # Find earliest response stage that isn't 'applied'
         first_resp_dt = None
-        for stage in timeline:
-            st_name = stage.get("stage", "").lower()
-            if st_name != "applied":
-                ts = _parse_ts(stage.get("timestamp"))
-                if ts and (first_resp_dt is None or ts < first_resp_dt):
-                    first_resp_dt = ts
+        first_interview_dt = None
+        first_offer_dt = None
+        first_rejection_dt = None
 
-        # Fallback to updated_at if status != 'applied'
+        for stage in timeline:
+            st_name = (stage.get("stage") or "").lower()
+            ts = _parse_ts(stage.get("timestamp"))
+            if not ts or st_name == "applied":
+                continue
+            if first_resp_dt is None or ts < first_resp_dt:
+                first_resp_dt = ts
+            if st_name in ("interview", "technical") and (first_interview_dt is None or ts < first_interview_dt):
+                first_interview_dt = ts
+            if st_name in ("offer", "accepted") and (first_offer_dt is None or ts < first_offer_dt):
+                first_offer_dt = ts
+            if st_name == "rejected" and (first_rejection_dt is None or ts < first_rejection_dt):
+                first_rejection_dt = ts
+
         if not first_resp_dt and status != "applied":
             first_resp_dt = _parse_ts(app.get("updated_at"))
 
@@ -295,15 +325,7 @@ def get_response_time_metrics() -> dict[str, Any]:
             diff_days = round((first_resp_dt - applied_dt).total_seconds() / 86400.0, 1)
             response_durations.append(diff_days)
             portal_durations[portal].append(diff_days)
-
-            if status in ("interview", "technical"):
-                interview_durations.append(diff_days)
-            elif status in ("offer", "accepted"):
-                offer_durations.append(diff_days)
-            elif status == "rejected":
-                rejection_durations.append(diff_days)
         elif status == "applied":
-            # Check if stagnant (> 14 days without response)
             days_waiting = round((now - applied_dt).total_seconds() / 86400.0, 1)
             if days_waiting >= 14:
                 stagnant_apps.append({
@@ -313,6 +335,21 @@ def get_response_time_metrics() -> dict[str, Any]:
                     "portal": portal,
                     "days_waiting": days_waiting,
                 })
+
+        if first_interview_dt and first_interview_dt >= applied_dt:
+            interview_durations.append(round((first_interview_dt - applied_dt).total_seconds() / 86400.0, 1))
+        elif status in ("interview", "technical") and first_resp_dt and first_resp_dt >= applied_dt:
+            interview_durations.append(round((first_resp_dt - applied_dt).total_seconds() / 86400.0, 1))
+
+        if first_offer_dt and first_offer_dt >= applied_dt:
+            offer_durations.append(round((first_offer_dt - applied_dt).total_seconds() / 86400.0, 1))
+        elif status in ("offer", "accepted") and first_resp_dt and first_resp_dt >= applied_dt:
+            offer_durations.append(round((first_resp_dt - applied_dt).total_seconds() / 86400.0, 1))
+
+        if first_rejection_dt and first_rejection_dt >= applied_dt:
+            rejection_durations.append(round((first_rejection_dt - applied_dt).total_seconds() / 86400.0, 1))
+        elif status == "rejected" and first_resp_dt and first_resp_dt >= applied_dt:
+            rejection_durations.append(round((first_resp_dt - applied_dt).total_seconds() / 86400.0, 1))
 
     avg_resp = round(sum(response_durations) / max(len(response_durations), 1), 1) if response_durations else 0.0
     sorted_durs = sorted(response_durations)
