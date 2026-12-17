@@ -15,6 +15,7 @@
 [![ApplyGenie on MCPRush](https://mcprush.com/badge/applygenie-mcp/compact.svg)](https://mcprush.com/to/applygenie-mcp?ref=badge)
 [![M8ven Score](https://m8ven.ai/badge/mcp/eternalcodertanishq3-applygenie-mcp-14u38v)](https://m8ven.ai/mcp/eternalcodertanishq3-applygenie-mcp-14u38v?s=readme)
 [![ApplyGenie — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-eternalcodertanishq3-applygenie-mcp?utm_source=badge)
+[![mcpindex](https://mcpindex.ai/api/v1/badge/io-github-eternalcodertanishq3-applygenie-mcp)](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp)
 
 <!-- mcp-name: io.github.Eternalcodertanishq3/applygenie-mcp -->
 
@@ -324,6 +325,8 @@ ApplyGenie enforces strict safety guardrails designed for human collaboration:
 3. **Local Sovereignty**: All candidate profile data, resume caches, application tracking records, and logs stay on your local disk at `~/.applygenie/`. Zero cloud telemetry or external third-party sync.
 4. **Rate Limiting**: Enforces a maximum action frequency (default: 30 actions/min) and minimum delays to prevent runaway loops.
 5. **Key Combo Shield**: Dangerous system combinations (`alt+f4`, `ctrl+alt+del`) are blocked by default.
+
+[Independent trust record for ApplyGenie](https://mcpindex.ai/server/io-github-eternalcodertanishq3-applygenie-mcp) - screening verdict, registry provenance, and contract drift monitoring.
 
 ---
 
